@@ -1,0 +1,18 @@
+[
+    {
+        "name": "Process->Network",
+        "stages": ["process", "network"]
+    },
+    {
+        "name": "File->Process",
+        "stages": ["file", "process"]
+    },
+    {
+        "name": "Registry->Process",
+        "stages": ["registry", "process"]
+    },
+    {
+        "name": "Auth->Process",
+        "stages": ["auth", "process"]
+    }
+]

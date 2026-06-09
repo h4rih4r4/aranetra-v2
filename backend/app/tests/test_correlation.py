@@ -96,3 +96,42 @@ def test_correlation_engine_chain(sample_evidence):
     keys = [c.correlation_key for c in chain_clusters]
     assert "Process->Network" in keys
     assert "File->Process" in keys
+
+import json
+import tempfile
+from app.engine.investigation.correlation.chain import AttackChainCorrelator
+
+def test_chain_rules_load_correctly():
+    correlator = AttackChainCorrelator()
+    assert len(correlator.rules) >= 4
+    rule_names = [r.get("name") for r in correlator.rules]
+    assert "Process->Network" in rule_names
+
+def test_new_chains_can_be_added(sample_evidence):
+    # Create a custom rule file
+    custom_rules = [
+        {
+            "name": "Custom->Chain",
+            "stages": ["process", "process"]
+        }
+    ]
+    with tempfile.NamedTemporaryFile("w", delete=False) as f:
+        json.dump(custom_rules, f)
+        temp_path = f.name
+        
+    try:
+        # We need evidence that matches "process" -> "process"
+        ev1 = sample_evidence[0] # process
+        ev2 = sample_evidence[3] # process
+        ev2["host_id"] = ev1["host_id"] # must be same host
+        ev2["timestamp"] = ev1["timestamp"] + timedelta(seconds=1)
+        
+        test_evidence = [ev1, ev2]
+        
+        correlator = AttackChainCorrelator(rules_path=temp_path)
+        clusters = correlator.correlate(test_evidence)
+        assert len(clusters) == 1
+        assert clusters[0].correlation_key == "Custom->Chain"
+    finally:
+        import os
+        os.unlink(temp_path)
