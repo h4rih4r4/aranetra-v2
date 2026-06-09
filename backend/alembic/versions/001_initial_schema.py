@@ -55,6 +55,13 @@ def upgrade():
         sa.Column('data', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'))
     )
+    
+    op.create_index('idx_evidence_source_alert_id', 'evidence', ['source_alert_id'])
+    op.create_index('idx_evidence_host_id', 'evidence', ['host_id'])
+    op.create_index('idx_evidence_user_id', 'evidence', ['user_id'])
+    op.create_index('idx_evidence_ip_address', 'evidence', ['ip_address'])
+    op.create_index('idx_evidence_hash', 'evidence', ['hash'])
+    op.create_index('idx_evidence_timestamp', 'evidence', ['timestamp'])
 
     # 4. Attack Stories Table (Task 1.2)
     op.create_table('attack_stories',
@@ -95,6 +102,13 @@ def upgrade():
     )
 
 def downgrade():
+    op.drop_index('idx_evidence_timestamp', table_name='evidence')
+    op.drop_index('idx_evidence_hash', table_name='evidence')
+    op.drop_index('idx_evidence_ip_address', table_name='evidence')
+    op.drop_index('idx_evidence_user_id', table_name='evidence')
+    op.drop_index('idx_evidence_host_id', table_name='evidence')
+    op.drop_index('idx_evidence_source_alert_id', table_name='evidence')
+
     op.drop_table('story_reasoning')
     op.drop_table('story_mitre_mappings')
     op.drop_table('story_evidence')

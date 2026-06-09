@@ -68,3 +68,20 @@ def test_story_reasoning_creation(session):
     
     assert reasoning.confidence == 0.88
     assert "T1059.001" in reasoning.claim
+
+def test_story_evidence_mapping(session):
+    """Test mapping evidence to a story."""
+    mapping = StoryEvidence(
+        sequence_order=1
+    )
+    assert mapping.sequence_order == 1
+
+def test_story_mitre_mapping(session):
+    """Test mapping MITRE techniques to a story."""
+    mitre_mapping = StoryMitreMapping(
+        technique_id="T1059.001",
+        confidence=0.9,
+        evidence_ids=[]
+    )
+    assert mitre_mapping.technique_id == "T1059.001"
+    assert mitre_mapping.confidence == 0.9
