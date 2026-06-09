@@ -13,12 +13,13 @@ class BaseExtractor(ABC):
         """Return the type of evidence this extractor produces."""
         pass
 
-    def extract(self, alert: Dict[str, Any]) -> Dict[str, Any]:
+    def extract(self, alert: Dict[str, Any], source_alert_id: str) -> Dict[str, Any]:
         """
         Parses a raw Wazuh alert JSON and returns a dictionary 
         that matches the kwargs expected by the Evidence model.
         """
         evidence_dict = {
+            "source_alert_id": source_alert_id,
             "type": self.evidence_type,
             "timestamp": self._extract_timestamp(alert),
             "host_id": self._extract_host_id(alert),

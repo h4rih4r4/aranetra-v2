@@ -27,7 +27,7 @@ def test_process_extractor(factory):
         }
     }
     
-    evidence_list = factory.process_alert(alert)
+    evidence_list = factory.process_alert(alert, "12345678-1234-5678-1234-567812345678")
     assert len(evidence_list) == 1
     ev = evidence_list[0]
     
@@ -62,7 +62,7 @@ def test_network_extractor(factory):
         }
     }
     
-    evidence_list = factory.process_alert(alert)
+    evidence_list = factory.process_alert(alert, "12345678-1234-5678-1234-567812345678")
     assert len(evidence_list) == 1
     ev = evidence_list[0]
     
@@ -89,7 +89,7 @@ def test_file_extractor(factory):
         }
     }
     
-    evidence_list = factory.process_alert(alert)
+    evidence_list = factory.process_alert(alert, "12345678-1234-5678-1234-567812345678")
     assert len(evidence_list) == 1
     ev = evidence_list[0]
     
@@ -120,7 +120,7 @@ def test_registry_extractor(factory):
         }
     }
     
-    evidence_list = factory.process_alert(alert)
+    evidence_list = factory.process_alert(alert, "12345678-1234-5678-1234-567812345678")
     assert len(evidence_list) == 1
     ev = evidence_list[0]
     
@@ -133,4 +133,33 @@ def test_registry_extractor(factory):
 
 def test_unknown_alert(factory):
     alert = {"rule": {"id": "999999"}}
-    assert len(factory.process_alert(alert)) == 0
+    assert len(factory.process_alert(alert, "12345678-1234-5678-1234-567812345678")) == 0
+
+from app.models.evidence import Evidence
+import uuid
+
+def test_sqlalchemy_evidence_compatibility(factory):
+    alert_id = uuid.uuid4()
+    alert = {
+        "rule": {"id": "61603", "description": "Sysmon - Event 1: Process creation"},
+        "agent": {"id": "001", "name": "WIN-SRV-01"},
+        "timestamp": "2026-06-09T14:02:31Z",
+        "data": {
+            "win": {
+                "eventdata": {
+                    "user": "NT AUTHORITY\\SYSTEM",
+                    "image": "C:\\Windows\\System32\\cmd.exe",
+                }
+            }
+        }
+    }
+    
+    evidence_list = factory.process_alert(alert, str(alert_id))
+    evidence_dict = evidence_list[0]
+    
+    # Verify we can instantiate the SQLAlchemy model directly
+    evidence_model = Evidence(**evidence_dict)
+    
+    assert str(evidence_model.source_alert_id) == str(alert_id)
+    assert evidence_model.process_name == "cmd.exe"
+    assert evidence_model.type == EvidenceType.process
