@@ -1,0 +1,110 @@
+# Roadmap
+
+This document lists all planned epics for aranetra-v2 with their current status. It must be updated whenever an epic status changes.
+
+---
+
+## Epic Status Key
+
+| Symbol | Meaning |
+|--------|---------|
+| ✅ COMPLETE | All six lifecycle stages complete. Approved. Tag pending creation. |
+| 🚧 IN PROGRESS | Implementation branch open (Stage 2). |
+| 🕐 PENDING | Approved and queued; epic document exists; not yet started. |
+| 📝 DESIGN REVIEW | Epic document exists; awaiting written approval. |
+| 📄 NEEDS EPIC DOC | Epic document (`docs/epics/epic_XX_name.md`) not yet created. Blocked by Rule 0. |
+| ⏸️ BLOCKED | Cannot start; depends on an unresolved item. |
+| ❌ CANCELLED | Descoped. |
+
+---
+
+## Governance Note
+
+From Epic 4 onwards, **every epic requires `docs/epics/epic_XX_name.md` committed to `main` before any design or implementation work may begin** (governance Rule 0). The lifecycle is:
+
+```
+Design → Implementation → Testing → Review → Documentation → Tag
+```
+
+---
+
+## Epic List
+
+### Epic 1 — Evidence-Centric Data Model
+**Status:** ✅ COMPLETE  
+**Version:** `v0.1.0`  
+**Epic Document:** N/A (pre-governance-v2)  
+**Summary:** Replaced the alert-centric raw-JSON model with a typed `Evidence` table. Introduced `AttackStory`, `StoryEvidence`, `StoryMitreMapping`, and `StoryReasoning` models. Delivered Alembic migration `001_initial`.
+
+---
+
+### Epic 2 — Evidence Extractor Framework
+**Status:** ✅ COMPLETE  
+**Version:** `v0.2.0`  
+**Epic Document:** N/A (pre-governance-v2)  
+**Summary:** Implemented `BaseExtractor` and four concrete extractors (`ProcessExtractor`, `NetworkExtractor`, `FileExtractor`, `RegistryExtractor`) plus the `EvidenceExtractorFactory` dispatcher. Documented in `docs/extractors.md`.
+
+---
+
+### Epic 3 — Correlation Engine
+**Status:** ✅ COMPLETE  
+**Version:** `v0.3.0`  
+**Epic Document:** N/A (pre-governance-v2)  
+**Summary:** Implemented `CorrelationEngine` with four correlators (`HostCorrelator`, `UserCorrelator`, `IOCCorrelator`, `AttackChainCorrelator`). Introduced `EvidenceCluster` Pydantic schema and JSON-configured attack chain rules. Documented in `docs/correlation.md`.
+
+---
+
+### Epic 4 — Timeline Engine
+**Status:** ✅ COMPLETE  
+**Version:** `v0.4.0`  
+**Epic Document:** `docs/epics/epic_04_timeline_engine.md`  
+**Summary:** Implemented `EvidencePersister` (resolves TD-03), `TimelineAssembler` (pure in-memory), and `TimelineEngine` orchestrator. Produces `InvestigationTimelineSchema` Pydantic objects for Epic 5. No new DB tables. 11 unit tests + 4 integration tests in `test_timeline.py`.
+
+---
+
+### Epic 5 — AI Narrative Engine
+**Status:** ✅ COMPLETE  
+**Version:** `v0.5.0`  
+**Epic Document:** `docs/epics/epic_05_ai_narrative_engine.md`  
+**Branch:** `epic/5-ai-narrative-engine`  
+**Summary:** Consumes `InvestigationTimelineSchema` from the Timeline Engine and generates a persisted `AttackStory` with human-readable narrative, severity, confidence, `StoryEvidence` join rows, and `StoryReasoning` explainability rows. Resolves TD-06. No new DB tables. No migration. Stage 5 complete.
+
+---
+
+### Epic 6 — MITRE ATT&CK Mapping
+**Status:** � DESIGN REVIEW  
+**Version:** `v0.6.0` (target)  
+**Epic Document:** `docs/epics/epic_06_mitre_mapping.md`  
+**Summary:** Map `AttackStory` evidence to MITRE ATT&CK techniques. Populate `StoryMitreMapping` with `technique_id`, `confidence`, and `evidence_ids` provenance arrays.
+
+---
+
+### Epic 7 — Auth and DNS Extractor Coverage
+**Status:** ✅ COMPLETE  
+**Version:** `v0.7.0`  
+**Epic Document:** `docs/epics/epic_07_auth_dns_extractors.md`  
+**Summary:** Implemented `AuthExtractor` and `DnsExtractor` to resolve TD-01. Added routing rules to `EvidenceExtractorFactory`. Activated the `Auth->Process` chain rule.
+
+---
+
+### Epic 8 — EvidenceItem Schema Enforcement
+**Status:** 📄 NEEDS EPIC DOC  
+**Version:** `v0.8.0` (target)  
+**Epic Document:** `docs/epics/epic_08_evidence_item_schema.md` — not yet created  
+**Summary:** Introduce a typed `EvidenceItem` Pydantic model to replace `Dict[str, Any]` in `EvidenceCluster.evidence_items`. Resolves TD-02. Requires updates to all correlators and downstream consumers.
+
+---
+
+### Epic 9 — REST API Layer
+**Status:** 📄 NEEDS EPIC DOC  
+**Version:** `v0.9.0` (target)  
+**Epic Document:** `docs/epics/epic_09_rest_api.md` — not yet created  
+**Summary:** Expose investigation pipeline via a FastAPI REST API. Endpoints for alert ingestion, evidence query, cluster retrieval, and story management.
+
+---
+
+### Epic 10 — Production Hardening
+**Status:** 📄 NEEDS EPIC DOC  
+**Version:** `v1.0.0` (target)  
+**Epic Document:** `docs/epics/epic_10_production_hardening.md` — not yet created  
+**Summary:** CI/CD pipeline, Docker Compose production configuration, secrets management, performance profiling, and full integration test suite against a live PostgreSQL instance.

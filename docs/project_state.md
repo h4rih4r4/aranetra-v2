@@ -1,0 +1,169 @@
+# Project State
+
+This document is the single source of truth for the current state of the aranetra-v2 repository. It must be updated on every epic completion.
+
+---
+
+## Current Version
+
+`v0.7.0` — Epic 7 complete (Auth and DNS Extractor Coverage). Governance v2 active.
+
+---
+
+## Governance Version
+
+**v2** — Documentation-First Rule (Rule 0) and Epic Lifecycle (Rule 1) added 2026-06-11. All future epics require `docs/epics/epic_XX_name.md` before any design or implementation work.
+
+---
+
+## Completed Epics
+
+### Epic 1 — Evidence-Centric Data Model
+**Status:** COMPLETE  
+**Version:** `v0.1.0`  
+**Epic Document:** Not required (pre-governance-v2)  
+**Migration:** `001_initial` (`backend/alembic/versions/001_initial_schema.py`)
+
+Delivered:
+- `Evidence` SQLAlchemy model with `source_alert_id` FK, typed enum, standardised searchable columns (`host_id`, `user_id`, `process_name`, `ip_address`, `file_path`, `hash`), and a JSONB `data` spillover field.
+- `AttackStory`, `StoryEvidence`, `StoryMitreMapping`, `StoryReasoning` models.
+- Stub models for `Alert` and `Incident` to maintain referential integrity without importing the legacy stack.
+- Alembic migration `001_initial` covering all tables, ENUMs, indexes, and FK constraints.
+- Unit tests: `test_models.py`.
+
+### Epic 2 — Evidence Extractor Framework
+**Status:** COMPLETE  
+**Version:** `v0.2.0`  
+**Epic Document:** Not required (pre-governance-v2)
+
+Delivered:
+- `BaseExtractor` abstract class enforcing a standard extraction contract.
+- `ProcessExtractor` — Sysmon EventID 1 / Auditd execve.
+- `NetworkExtractor` — Sysmon EventID 3 / Suricata / Zeek.
+- `FileExtractor` — FIM Syscheck / Sysmon EventID 11.
+- `RegistryExtractor` — Sysmon EventIDs 12, 13, 14.
+- `EvidenceExtractorFactory` central dispatcher with rule-ID routing.
+- Unit tests: `test_extractor.py` (happy path, edge cases, SQLAlchemy model compatibility).
+- Documentation: `docs/extractors.md`.
+
+### Epic 3 — Correlation Engine
+**Status:** COMPLETE  
+**Version:** `v0.3.0`  
+**Epic Document:** Not required (pre-governance-v2)
+
+Delivered:
+- `EvidenceCluster` Pydantic schema (`backend/app/schemas/correlation.py`).
+- `BaseCorrelator` abstract class.
+- `HostCorrelator` — groups evidence by `host_id` within a configurable time window (default 10 min).
+- `UserCorrelator` — groups evidence by `user_id` across hosts.
+- `IOCCorrelator` — groups evidence by `ip_address` and `hash`.
+- `AttackChainCorrelator` — detects ordered evidence-type sequences using `chain_rules.json`.
+- `CorrelationEngine` central runner.
+- `chain_rules.json` with four rules: `Process->Network`, `File->Process`, `Registry->Process`, `Auth->Process`.
+- Unit tests: `test_correlation.py`.
+- Documentation: `docs/correlation.md`.
+
+### Epic 4 — Timeline Engine
+**Status:** COMPLETE  
+**Version:** `v0.4.0`  
+**Epic Document:** `docs/epics/epic_04_timeline_engine.md`
+
+Delivered:
+- `InvestigationTimelineSchema` and `TimelineEntrySchema` Pydantic schemas (`backend/app/schemas/timeline.py`). The in-memory contract for Epic 5.
+- `PersistedEvidence` named tuple — pairs an evidence dict with its DB-assigned PK and cluster provenance.
+- `EvidencePersister` — bulk-inserts evidence dicts into the `evidence` table, calls `session.flush()`, returns PKs. Resolves TD-03.
+- `TimelineAssembler` — pure in-memory. Merges, de-duplicates, sorts chronologically, assigns `sequence_order`, annotates with `cluster_ids`.
+- `TimelineEngine` — orchestrator with injected dependencies. Enforces two-phase pipeline and session boundary contract (ADR-006).
+- Unit tests: `test_timeline.py` (11 unit tests, 4 integration tests).
+- No new DB tables. No migration. Writes only to the existing `evidence` table.
+
+### Epic 5 — AI Narrative Engine
+**Status:** COMPLETE  
+**Version:** `v0.5.0`  
+**Epic Document:** `docs/epics/epic_05_ai_narrative_engine.md`
+
+Delivered:
+- `NarrativeEngine` orchestrator enforcing the three-phase pipeline (generate → validate → persist).
+- `RuleBasedAIClient` for deterministic generation of `NarrativeResult` with multi-evidence claims.
+- `NarrativeValidator` for strict pre-persistence contract enforcement (bounds, non-empty, timeline provenance).
+- `StoryPersister` for atomic single-session persistence of `AttackStory`, `StoryEvidence`, and `StoryReasoning` (ADR-007).
+- `NarrativeResult` and `ClaimResult` internal Pydantic schemas.
+- Unit and integration tests: `test_narrative.py` (21 unit tests, 8 integration tests).
+- Resolves TD-06 (in-memory timeline now durably anchored). No new DB tables or migrations.
+
+---
+
+### Epic 6 — MITRE ATT&CK Mapping
+**Status:** COMPLETE  
+**Version:** `v0.6.0`  
+**Epic Document:** `docs/epics/epic_06_mitre_mapping.md`
+
+Delivered:
+- `MitreMapper` orchestration component for applying static rules.
+- `MITRE_RULES` static registry with support for `$contains` and `$suffix` JSONB operators.
+- Persists `StoryMitreMapping` rows linked to `AttackStory`.
+- Unit tests and integration tests implemented (with environmental test debt recorded).
+
+---
+
+### Epic 7 — Auth and DNS Extractor Coverage
+**Status:** COMPLETE  
+**Version:** `v0.7.0`  
+**Epic Document:** `docs/epics/epic_07_auth_dns_extractors.md`
+
+Delivered:
+- `AuthExtractor` and `DnsExtractor` parsing logic.
+- `EvidenceExtractorFactory` routing rules for Auth/DNS Wazuh alerts.
+- Updated `RuleBasedAIClient` to generate narratives for Auth/DNS.
+- Added T1078, T1110, and T1071.004 static MITRE rules.
+- Resolved TD-01.
+
+---
+
+## Open Technical Debt
+
+| ID | Severity | Description | Location |
+|----|----------|-------------|----------|
+| TD-01 | HIGH | **RESOLVED** in v0.7.0. `EvidenceType.auth` and `EvidenceType.dns` now have dedicated extractors. | `extractors/`, `chain_rules.json` |
+| TD-02 | MEDIUM | `EvidenceCluster.evidence_items` is typed as `List[Dict[str, Any]]` with no inner schema. The shape of each item is enforced only by convention. A malformed extractor dict would not be caught until runtime. | `schemas/correlation.py` |
+| TD-04 | LOW | Integration tests requiring the DB (e.g., test_models.py, test_mitre_mapping.py) hardcode the connection string, assume external Alembic migration, and will fail abruptly in environments without a live PostgreSQL instance. | `tests/*.py` |
+| TD-05 | LOW | `AttackChainCorrelator` only evaluates 2-stage rules. The `stages` array in `chain_rules.json` supports arbitrary length but chains of 3+ stages are silently ignored. | `correlation/chain.py` |
+| TD-07 | LOW | `RuleBasedAIClient` produces lower-quality narratives than an LLM. | `narrative/client.py` |
+| TD-08 | LOW | `StoryReasoning.supporting_evidence_ids` has no DB-level FK enforcement. | `narrative/validator.py` |
+| TD-09 | LOW | `cluster_ids` not persisted; correlation dimension context lost after session ends. | `narrative/client.py` |
+| TD-11 | LOW | `story_mitre_mappings.evidence_ids` has no DB-level FK enforcement. | `mitre/mapper.py` |
+| TD-12 | LOW | Static MITRE rules under-cover the ATT&CK matrix. | `mitre/rules.py` |
+| TD-13 | LOW | Narrative and MITRE tests instantiate `EvidenceCluster` directly. Future work: introduce helper fixtures that provide `InvestigationTimelineSchema` instead of constructing upstream correlation DTOs. | `tests/test_narrative.py`, `tests/test_mitre_mapping.py` |
+| TD-14 | MEDIUM | RegistryExtractor schema drift. RegistryExtractor maps fields to target_object and image instead of standard Epic 1 columns file_path and process_name. This causes downstream TimelineEntrySchema fields to remain null and Narrative Engine fallback strings to appear. | extractors/registry.py, narrative/client.py |
+
+---
+
+## Audit Findings
+
+The following findings were recorded during the Epic 3 provenance audit (2026-06-11):
+
+| Finding | Result | Notes |
+|---------|--------|-------|
+| `source_alert_id` present in `Evidence` model | PASS | Non-nullable FK to `alerts.id`. |
+| Extractor populates `source_alert_id` | PASS | Set in `BaseExtractor.extract()`, never overridden. |
+| `source_alert_id` survives into evidence dicts | PASS | Dict passed by reference; no filtering applied. |
+| `source_alert_id` survives into `EvidenceCluster.evidence_items` | PASS | All correlators pass raw dicts verbatim. |
+| `AttackChainCorrelator` enum/string comparison | PASS | `EvidenceType(str, Enum)` constructor call on the RHS correctly resolves JSON strings to enum members. |
+| `auth`/`dns` extractor coverage | FAIL | No extractors exist for these two declared types (see TD-01). |
+| Inner dict schema enforcement | WARNING | No `EvidenceItem` schema (see TD-02). |
+| Pre-persistence `id` availability | ~~WARNING~~ **RESOLVED** | TD-03 resolved in Epic 4 by `EvidencePersister`. Evidence `id` is now assigned before any downstream consumer references it. |
+
+**Overall provenance chain verdict (updated after Epic 4): PASS** — TD-03 resolved. Remaining open items are TD-01 (auth/dns extractors) and TD-02 (untyped evidence_items), both tracked in Open Technical Debt above.
+
+---
+
+## Active Work
+
+None currently.
+
+
+---
+
+## Next Milestone
+
+`v0.8.0` — Epic 8: EvidenceItem Schema Enforcement.

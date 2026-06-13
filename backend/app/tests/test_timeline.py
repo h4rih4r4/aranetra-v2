@@ -1,0 +1,450 @@
+"""Tests for the Epic 4 Timeline Engine.
+
+Unit tests (no DB required) run unconditionally.
+Integration tests require a live PostgreSQL instance and are marked
+@pytest.mark.integration — they are skipped in standard CI unless
+the integration marker is explicitly selected.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List
+from unittest.mock import MagicMock, call, patch
+
+import pytest
+
+from app.engine.investigation.timeline.assembler import TimelineAssembler
+from app.engine.investigation.timeline.engine import TimelineEngine
+from app.engine.investigation.timeline.persister import EvidencePersister
+from app.models.evidence import EvidenceType
+from app.schemas.correlation import CorrelationType, EvidenceCluster
+from app.schemas.timeline import (
+    InvestigationTimelineSchema,
+    PersistedEvidence,
+    TimelineEntrySchema,
+)
+
+
+# ---------------------------------------------------------------------------
+# Shared helpers
+# ---------------------------------------------------------------------------
+
+NOW = datetime.now(timezone.utc)
+ALERT_A = uuid.uuid4()
+ALERT_B = uuid.uuid4()
+ALERT_C = uuid.uuid4()
+
+
+def _ev(
+    source_alert_id: uuid.UUID = ALERT_A,
+    ev_type: EvidenceType = EvidenceType.process,
+    offset_seconds: int = 0,
+    host_id: str = "host-1",
+    user_id: str = "jsmith",
+    data: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
+    """Build a minimal evidence dict matching the BaseExtractor contract."""
+    return {
+        "source_alert_id": source_alert_id,
+        "type": ev_type,
+        "timestamp": NOW + timedelta(seconds=offset_seconds),
+        "host_id": host_id,
+        "user_id": user_id,
+        "process_name": None,
+        "ip_address": None,
+        "file_path": None,
+        "hash": None,
+        "data": data or {},
+    }
+
+
+def _cluster(
+    items: List[Dict[str, Any]],
+    correlation_type: CorrelationType = CorrelationType.HOST,
+    key: str = "host-1",
+) -> EvidenceCluster:
+    return EvidenceCluster.create(correlation_type, key, items)
+
+
+def _persisted(
+    ev_dict: Dict[str, Any],
+    cluster_ids: List[str] | None = None,
+) -> PersistedEvidence:
+    return PersistedEvidence(
+        original_dict=ev_dict,
+        evidence_id=uuid.uuid4(),
+        cluster_ids=cluster_ids or ["cluster-x"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# TimelineAssembler — unit tests
+# ---------------------------------------------------------------------------
+
+
+class TestTimelineAssembler:
+    def setup_method(self):
+        self.assembler = TimelineAssembler()
+
+    def test_assembler_sorts_chronologically(self):
+        ev1 = _ev(offset_seconds=10)
+        ev2 = _ev(offset_seconds=0)
+        ev3 = _ev(offset_seconds=5)
+        items = [
+            _persisted(ev1),
+            _persisted(ev2),
+            _persisted(ev3),
+        ]
+        result = self.assembler.assemble(items)
+        timestamps = [e.timestamp for e in result.entries]
+        assert timestamps == sorted(timestamps)
+
+    def test_assembler_assigns_sequence_order(self):
+        items = [_persisted(_ev(offset_seconds=i)) for i in range(5)]
+        result = self.assembler.assemble(items)
+        orders = [e.sequence_order for e in result.entries]
+        assert orders == list(range(1, 6))
+
+    def test_assembler_deduplicates_across_clusters(self):
+        """An item appearing in two clusters must produce one entry with both cluster_ids."""
+        ev = _ev()
+        # Simulate the same item appearing in two clusters by giving it two cluster_ids
+        item = PersistedEvidence(
+            original_dict=ev,
+            evidence_id=uuid.uuid4(),
+            cluster_ids=["cluster-host", "cluster-user"],
+        )
+        result = self.assembler.assemble([item])
+        assert result.entry_count == 1
+        assert set(result.entries[0].cluster_ids) == {"cluster-host", "cluster-user"}
+
+    def test_assembler_preserves_source_alert_id(self):
+        alert_id = uuid.uuid4()
+        ev = _ev(source_alert_id=alert_id)
+        result = self.assembler.assemble([_persisted(ev)])
+        assert result.entries[0].source_alert_id == alert_id
+
+    def test_assembler_empty_input(self):
+        result = self.assembler.assemble([])
+        assert isinstance(result, InvestigationTimelineSchema)
+        assert result.entry_count == 0
+        assert result.entries == []
+
+    def test_assembler_single_item(self):
+        result = self.assembler.assemble([_persisted(_ev())])
+        assert result.entry_count == 1
+        assert result.entries[0].sequence_order == 1
+
+    def test_assembler_entry_count_matches_entries_length(self):
+        items = [_persisted(_ev(offset_seconds=i)) for i in range(3)]
+        result = self.assembler.assemble(items)
+        assert result.entry_count == len(result.entries)
+
+    def test_assembler_returns_investigation_timeline_schema(self):
+        result = self.assembler.assemble([_persisted(_ev())])
+        assert isinstance(result, InvestigationTimelineSchema)
+
+
+# ---------------------------------------------------------------------------
+# EvidencePersister — unit tests (mock session)
+# ---------------------------------------------------------------------------
+
+
+class TestEvidencePersisterUnit:
+    def setup_method(self):
+        self.persister = EvidencePersister()
+
+    def _mock_session(self) -> MagicMock:
+        """Return a mock Session whose flush() assigns a uuid to each added instance."""
+        session = MagicMock()
+
+        added: list = []
+
+        def fake_add(instance):
+            instance.id = uuid.uuid4()
+            added.append(instance)
+
+        def fake_flush():
+            # ids already assigned in fake_add
+            pass
+
+        session.add.side_effect = fake_add
+        session.flush.side_effect = fake_flush
+        return session
+
+    def test_persister_raises_on_missing_source_alert_id(self):
+        bad_ev = _ev()
+        del bad_ev["source_alert_id"]
+        cluster = _cluster([bad_ev])
+        with pytest.raises(ValueError, match="source_alert_id"):
+            self.persister.persist([cluster], self._mock_session())
+
+    def test_persister_raises_before_any_insert(self):
+        """Validation must happen before session.add() is called."""
+        bad_ev = _ev()
+        del bad_ev["source_alert_id"]
+        cluster = _cluster([bad_ev])
+        session = self._mock_session()
+        with pytest.raises(ValueError):
+            self.persister.persist([cluster], session)
+        session.add.assert_not_called()
+
+    def test_persister_deduplication_key(self):
+        """Two dicts with identical (source_alert_id, type, timestamp, host_id)
+        must produce exactly one Evidence insert."""
+        ev = _ev(source_alert_id=ALERT_A)
+        cluster1 = _cluster([ev], key="host-1")
+        cluster2 = _cluster([ev], key="host-1")  # same item, different cluster
+        session = self._mock_session()
+        results = self.persister.persist([cluster1, cluster2], session)
+        assert len(results) == 1
+        assert session.add.call_count == 1
+
+    def test_persister_does_not_mutate_input_dicts(self):
+        ev = _ev()
+        original_keys = set(ev.keys())
+        original_values = dict(ev)
+        cluster = _cluster([ev])
+        self.persister.persist([cluster], self._mock_session())
+        assert set(ev.keys()) == original_keys
+        for k, v in original_values.items():
+            assert ev[k] == v
+
+    def test_persister_empty_clusters(self):
+        results = self.persister.persist([], self._mock_session())
+        assert results == []
+
+    def test_persister_cluster_ids_union_across_clusters(self):
+        """Same evidence item in two clusters: cluster_ids must contain both cluster_ids."""
+        ev = _ev(source_alert_id=ALERT_A)
+        cluster1 = _cluster([ev], key="host-1")
+        cluster2 = _cluster([ev], key="host-1")
+        session = self._mock_session()
+        results = self.persister.persist([cluster1, cluster2], session)
+        assert len(results) == 1
+        assert cluster1.cluster_id in results[0].cluster_ids
+        assert cluster2.cluster_id in results[0].cluster_ids
+
+    def test_persister_returns_persisted_evidence_type(self):
+        cluster = _cluster([_ev()])
+        results = self.persister.persist([cluster], self._mock_session())
+        assert all(isinstance(r, PersistedEvidence) for r in results)
+
+    def test_persister_evidence_id_is_uuid(self):
+        cluster = _cluster([_ev()])
+        results = self.persister.persist([cluster], self._mock_session())
+        assert isinstance(results[0].evidence_id, uuid.UUID)
+
+
+# ---------------------------------------------------------------------------
+# TimelineEngine — unit tests (mock dependencies)
+# ---------------------------------------------------------------------------
+
+
+class TestTimelineEngineUnit:
+    def setup_method(self):
+        self.mock_persister = MagicMock(spec=EvidencePersister)
+        self.mock_assembler = MagicMock(spec=TimelineAssembler)
+        self.engine = TimelineEngine(
+            persister=self.mock_persister,
+            assembler=self.mock_assembler,
+        )
+
+    def test_timeline_engine_two_phase_order(self):
+        """EvidencePersister.persist() must be called before TimelineAssembler.assemble()."""
+        call_order = []
+        persisted_stub = [_persisted(_ev())]
+        timeline_stub = InvestigationTimelineSchema(entry_count=1, entries=[])
+
+        def fake_persist(clusters, session):
+            call_order.append("persist")
+            return persisted_stub
+
+        def fake_assemble(persisted):
+            call_order.append("assemble")
+            return timeline_stub
+
+        self.mock_persister.persist.side_effect = fake_persist
+        self.mock_assembler.assemble.side_effect = fake_assemble
+
+        session = MagicMock()
+        clusters = [_cluster([_ev()])]
+        self.engine.build(clusters, session)
+
+        assert call_order == ["persist", "assemble"]
+
+    def test_timeline_engine_passes_persisted_to_assembler(self):
+        persisted_stub = [_persisted(_ev())]
+        self.mock_persister.persist.return_value = persisted_stub
+        self.mock_assembler.assemble.return_value = InvestigationTimelineSchema(
+            entry_count=0, entries=[]
+        )
+        session = MagicMock()
+        self.engine.build([_cluster([_ev()])], session)
+        self.mock_assembler.assemble.assert_called_once_with(persisted_stub)
+
+    def test_timeline_engine_returns_schema_type(self):
+        self.mock_persister.persist.return_value = []
+        expected = InvestigationTimelineSchema(entry_count=0, entries=[])
+        self.mock_assembler.assemble.return_value = expected
+        result = self.engine.build([], MagicMock())
+        assert isinstance(result, InvestigationTimelineSchema)
+
+    def test_timeline_engine_propagates_persister_error(self):
+        self.mock_persister.persist.side_effect = ValueError("missing source_alert_id")
+        with pytest.raises(ValueError, match="source_alert_id"):
+            self.engine.build([_cluster([_ev()])], MagicMock())
+        self.mock_assembler.assemble.assert_not_called()
+
+    def test_timeline_engine_propagates_assembler_error(self):
+        self.mock_persister.persist.return_value = []
+        self.mock_assembler.assemble.side_effect = RuntimeError("assembly failed")
+        with pytest.raises(RuntimeError, match="assembly failed"):
+            self.engine.build([], MagicMock())
+
+
+# ---------------------------------------------------------------------------
+# Integration tests — PostgreSQL required
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestTimelineEngineIntegration:
+    """These tests require a live PostgreSQL instance.
+
+    Run with: pytest -m integration
+    They are skipped in standard CI unless the integration marker is selected.
+    """
+
+    @pytest.fixture(autouse=True)
+    def db_session(self):
+        """Provide a real SQLAlchemy session, rolled back after each test."""
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        TEST_DATABASE_URL = "postgresql://localhost/test_db"
+        engine = create_engine(TEST_DATABASE_URL)
+        SessionLocal = sessionmaker(bind=engine)
+        session = SessionLocal()
+        yield session
+        session.rollback()
+        session.close()
+
+    def test_evidence_persisted_with_correct_ids(self, db_session):
+        """After persist() + flush(), all Evidence rows have non-null id and source_alert_id."""
+        alert_id = uuid.uuid4()
+        cluster = _cluster([_ev(source_alert_id=alert_id)])
+        persister = EvidencePersister()
+        results = persister.persist([cluster], db_session)
+        assert len(results) == 1
+        assert results[0].evidence_id is not None
+        assert isinstance(results[0].evidence_id, uuid.UUID)
+
+    def test_timeline_entries_reference_valid_evidence_ids(self, db_session):
+        """Every TimelineEntry.evidence_id must exist as a PK in the evidence table."""
+        from app.models.evidence import Evidence
+
+        alert_id = uuid.uuid4()
+        cluster = _cluster([_ev(source_alert_id=alert_id)])
+        engine = TimelineEngine()
+        timeline = engine.build([cluster], db_session)
+        db_session.commit()
+
+        for entry in timeline.entries:
+            row = db_session.get(Evidence, entry.evidence_id)
+            assert row is not None
+            assert str(row.source_alert_id) == str(alert_id)
+
+    def test_rollback_on_assembly_failure(self, db_session):
+        """If TimelineAssembler raises after flush, rolling back leaves zero new rows."""
+        from app.models.evidence import Evidence
+
+        alert_id = uuid.uuid4()
+        cluster = _cluster([_ev(source_alert_id=alert_id)])
+
+        mock_assembler = MagicMock(spec=TimelineAssembler)
+        mock_assembler.assemble.side_effect = RuntimeError("simulated assembly failure")
+
+        engine = TimelineEngine(assembler=mock_assembler)
+        with pytest.raises(RuntimeError):
+            engine.build([cluster], db_session)
+
+        db_session.rollback()
+
+        count = db_session.query(Evidence).filter(
+            Evidence.source_alert_id == alert_id
+        ).count()
+        assert count == 0
+
+    def test_full_pipeline_process_to_network(self, db_session):
+        """End-to-end: extractor -> correlator -> timeline engine.
+
+        Two alerts (process then network) on the same host must produce a
+        timeline with entry_count=2, correct sequence_order, and
+        source_alert_id present on both entries.
+        """
+        from app.engine.investigation.correlator import CorrelationEngine
+        from app.engine.investigation.extractor import EvidenceExtractorFactory
+        from app.models.stubs import Alert
+
+        factory = EvidenceExtractorFactory()
+        correlator = CorrelationEngine()
+        tl_engine = TimelineEngine()
+
+        alert_id_1 = uuid.uuid4()
+        alert_id_2 = uuid.uuid4()
+
+        process_alert = {
+            "rule": {"id": "61603"},
+            "agent": {"id": "001", "name": "WIN-SRV-01"},
+            "timestamp": NOW.isoformat(),
+            "data": {
+                "win": {
+                    "eventdata": {
+                        "user": "SYSTEM",
+                        "image": "C:\\Windows\\powershell.exe",
+                        "commandLine": "powershell.exe -enc abc",
+                        "processId": "100",
+                        "parentImage": "C:\\Windows\\explorer.exe",
+                        "parentProcessId": "50",
+                        "hashes": "SHA256=abc123",
+                    }
+                }
+            },
+        }
+        network_alert = {
+            "rule": {"id": "61605"},
+            "agent": {"id": "001", "name": "WIN-SRV-01"},
+            "timestamp": (NOW + timedelta(seconds=30)).isoformat(),
+            "data": {
+                "win": {
+                    "eventdata": {
+                        "user": "SYSTEM",
+                        "image": "C:\\Windows\\powershell.exe",
+                        "destinationIp": "8.8.8.8",
+                        "sourceIp": "192.168.1.1",
+                        "destinationPort": "443",
+                        "sourcePort": "54321",
+                        "protocol": "tcp",
+                        "processId": "100",
+                    }
+                }
+            },
+        }
+
+        ev_list = (
+            factory.process_alert(process_alert, str(alert_id_1))
+            + factory.process_alert(network_alert, str(alert_id_2))
+        )
+        clusters = correlator.run(ev_list)
+        timeline = tl_engine.build(clusters, db_session)
+        db_session.commit()
+
+        assert timeline.entry_count == 2
+        assert timeline.entries[0].sequence_order == 1
+        assert timeline.entries[1].sequence_order == 2
+        assert timeline.entries[0].timestamp < timeline.entries[1].timestamp
+        for entry in timeline.entries:
+            assert entry.source_alert_id is not None
+            assert entry.evidence_id is not None
