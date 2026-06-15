@@ -292,12 +292,13 @@ Epic 9 introduces the first external HTTP interface for Aranetra. The existing i
 ### Decision
 Implement a FastAPI-based REST API layer as a thin orchestration boundary over the existing engine stack.
 
-1. `POST /investigations` accepts raw alert payloads.
+1. `POST /investigations` accepts raw alert payloads. `source_alert_id` is strictly server-generated; client-supplied provenance identifiers are rejected.
 2. Investigation execution is synchronous in v0.9.0.
 3. Non-health endpoints require API key authentication.
 4. Existing UUID primary keys are exposed as opaque identifiers.
 5. Pagination and filtering are deferred in v0.9.0.
 6. The API layer orchestrates existing engines only and does not alter their contracts.
+7. `GET /investigations/{id}/timeline` is a derived projection from persisted evidence, not a persisted replay (adhering to ADR-006).
 
 ### Consequences
 - **Positive:** Small implementation scope.

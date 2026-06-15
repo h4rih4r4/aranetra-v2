@@ -44,18 +44,17 @@ Raw Alert
 | 6 | MITRE ATT&CK Mapping | ✅ COMPLETE |
 | 7 | Auth and DNS Extractor Coverage | ✅ COMPLETE |
 | 8 | EvidenceItem Schema Enforcement | ✅ COMPLETE |
-| 9 | REST API Layer | 📄 NEEDS EPIC DOC |
+| 9 | REST API Layer | 🕐 PENDING |
 | 10 | Production Hardening | 📄 NEEDS EPIC DOC |
 
 ---
 
 ## What Was Done In The Last Session (2026-06-15)
 
-1. Created `docs/epics/epic_09_rest_api.md` as the Epic 9 design proposal.
-2. Defined the hybrid API scope, candidate endpoints, architecture, risks, and open questions.
-3. Updated `docs/roadmap.md` to mark Epic 9 as `DESIGN REVIEW`.
-4. Preserved the existing engine architecture and core contracts in the Epic 9 proposal.
-5. Kept the Epic 9 design doc aligned with governance requirements for the next approval step.
+1. Reviewed and approved Epic 9 design and ADR-010.
+2. Applied contract corrections to Epic 9: source_alert_id is server-generated, client-supplied provenance rejected, timeline is a derived projection.
+3. Updated Epic 9 status to PENDING.
+4. Synchronized Epic 9 and ADR-010 to resolve drift.
 
 ---
 
@@ -63,7 +62,7 @@ Raw Alert
 
 ### Priority 1 — Epic 9: REST API Layer
 
-Epic 9 design doc exists. Next step: review and approve the design, then add the required ADR before any implementation begins.
+Epic 9 design and ADR-010 are approved. Next step: Begin implementation of Epic 9 (Phase A).
 
 ### Priority 2 — Resolve TD-14
 

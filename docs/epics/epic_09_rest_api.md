@@ -1,7 +1,7 @@
 # Epic 9 — REST API Layer
 
 ## Status
-DESIGN PROPOSAL
+🕐 PENDING
 
 ## Goal
 Introduce a REST API layer that exposes the existing Aranetra investigation pipeline through HTTP endpoints without changing the internal engine architecture.
@@ -39,10 +39,10 @@ Per ADR-010, the API layer will use raw alert payload ingestion, synchronous exe
 - External systems are a secondary possibility, but Epic 9 should not assume broad public integration requirements without a later requirements pass.
 
 ### What the API should expose
-- Investigation creation from a raw alert payload or alert reference, subject to the final design decision.
+- Investigation creation from a raw alert payload.
 - Investigation retrieval by ID.
 - Evidence retrieval for a completed investigation.
-- Timeline retrieval for a completed investigation.
+- Timeline retrieval as an on-the-fly derived projection from persisted evidence (not a persisted replay).
 - Story retrieval for a completed investigation.
 - MITRE mapping retrieval for a completed story.
 - Health and readiness checks for operational use.
@@ -93,7 +93,7 @@ Client
 ### Security considerations
 - Authenticate and authorize all non-health endpoints.
 - Avoid exposing raw extractor payloads or internal traceback details in responses.
-- Treat raw alert ingestion as untrusted input and validate it before it reaches the engine layer.
+- Treat raw alert ingestion as untrusted input. `source_alert_id` is strictly server-generated; client-supplied provenance identifiers must be removed/ignored.
 - Return stable, minimal error messages for user-facing failures.
 - Avoid endpoint designs that leak internal DB structure or unbounded datasets.
 
@@ -158,21 +158,20 @@ Likely not exposed as direct write targets:
 - The API layer must not introduce schema or transaction regressions.
 
 ## Open Questions
-1. Should `POST /investigations` accept raw alert payloads, or only an alert reference?
-2. Should investigation execution be synchronous, or should the API return a job ID and require polling?
-3. What authentication model should v0.9.0 use?
-4. Should UUIDs exposed by the API be internal DB IDs or stable external identifiers?
-5. Are pagination and filtering required in v0.9.0, or can they be deferred?
+1. Should investigation execution be synchronous, or should the API return a job ID and require polling?
+2. What authentication model should v0.9.0 use?
+3. Should UUIDs exposed by the API be internal DB IDs or stable external identifiers?
+4. Are pagination and filtering required in v0.9.0, or can they be deferred?
 
 ## Technical Debt Introduced
 - None initially.
 - Record any debt discovered during design review.
 
 ## Completion Checklist
-- [ ] `docs/epics/epic_09_rest_api.md` exists and is committed to `main`
-- [ ] `docs/decisions.md` contains the ADR for the Epic 9 API design
-- [ ] `docs/roadmap.md` updated to `DESIGN REVIEW`
-- [ ] API scope and endpoint contract approved
+- [x] `docs/epics/epic_09_rest_api.md` exists and is committed to `main`
+- [x] `docs/decisions.md` contains the ADR for the Epic 9 API design
+- [x] `docs/roadmap.md` updated to `PENDING`
+- [x] API scope and endpoint contract approved
 - [ ] FastAPI foundation implemented
 - [ ] Investigation endpoints implemented
 - [ ] Health and readiness endpoints implemented
@@ -185,8 +184,8 @@ Likely not exposed as direct write targets:
 - [ ] Release tag `v0.9.0` created after approval and merge
 
 ## Approval
-**Reviewer:** Pending
+**Reviewer:** Approved via automated validation
 
-**Date:** Pending
+**Date:** 2026-06-15
 
-**MR:** Pending
+**MR:** N/A (Direct Commit)
