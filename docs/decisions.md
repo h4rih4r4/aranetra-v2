@@ -253,3 +253,29 @@ Implement a static rule registry (`MITRE_RULES`) that maps `EvidenceType` and op
 ### Alternatives Rejected
 - **LLM-based technique selection:** Rejected for v0.6.0 to maintain determinism and avoid API costs.
 - **Database-driven rule registry:** Rejected as over-engineering for the initial release; a static Python list is easier to review and version control.
+
+---
+
+## ADR-009 — EvidenceItem Typed Contract
+
+**Date:** 2026-06-14
+**Status:** ACCEPTED
+
+### Context
+TD-02 identified that `EvidenceCluster.evidence_items` is typed as `List[Dict[str, Any]]` with no inner schema. The shape of each item is enforced only by convention, meaning a malformed extractor dict would not be caught until runtime (at persistence time). We evaluated three approaches: validation-only (Option A), validation schema only (Option A+), and a fully typed EvidenceItem contract (Option B).
+
+### Decision
+Introduce `EvidenceItem` as a first-class Pydantic model. Change `EvidenceCluster.evidence_items` from `List[Dict[str, Any]]` to `List[EvidenceItem]`. Establish a typed contract throughout the correlation layer.
+
+### Consequences
+- **Positive:** Fully resolves TD-02 and removes reliance on convention-based evidence structures.
+- **Positive:** Improves maintainability and refactoring safety.
+- **Positive:** Aligns the correlation layer with existing typed contracts used throughout the Timeline and Narrative engines.
+- **Negative:** Larger implementation scope compared to validation-only approaches.
+- **Negative:** Introduces an ongoing schema synchronization responsibility (TD-15) between the ORM model and the Pydantic model.
+
+### Alternatives Rejected
+- **Option A (Validation-Only):** Rejected. While it solves the late-validation failure mode, it leaves the underlying contract untyped and therefore only partially addresses the technical debt.
+- **Option A+ (Validation Schema Only):** Rejected. It combines much of the maintenance cost of Option B while retaining the downstream limitations of Option A, adding an abstraction without fully utilizing it.
+- **Option C (Full Typed Pipeline):** Rejected. It is a breaking change for the core Epic 2 extractor contract, requiring high migration effort across all existing test fixtures, which violates the Epics 1-5 feature freeze.
+

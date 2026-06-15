@@ -1,7 +1,7 @@
 from typing import List, Dict, Any
 from datetime import timedelta
 from collections import defaultdict
-from app.schemas.correlation import EvidenceCluster, CorrelationType
+from app.schemas.correlation import EvidenceCluster, CorrelationType, EvidenceItem
 from .base import BaseCorrelator
 
 class HostCorrelator(BaseCorrelator):
@@ -13,18 +13,18 @@ class HostCorrelator(BaseCorrelator):
     def __init__(self, time_window_minutes: int = 10):
         self.time_window = timedelta(minutes=time_window_minutes)
 
-    def correlate(self, evidence_list: List[Dict[str, Any]]) -> List[EvidenceCluster]:
+    def correlate(self, evidence_list: List[EvidenceItem]) -> List[EvidenceCluster]:
         # Group by host first
         by_host = defaultdict(list)
         for ev in evidence_list:
-            host_id = ev.get("host_id")
+            host_id = ev.host_id
             if host_id:
                 by_host[host_id].append(ev)
                 
         clusters = []
         for host_id, evs in by_host.items():
             # Sort chronologically
-            evs_sorted = sorted(evs, key=lambda x: x["timestamp"])
+            evs_sorted = sorted(evs, key=lambda x: x.timestamp)
             
             current_cluster = []
             for ev in evs_sorted:
@@ -33,7 +33,7 @@ class HostCorrelator(BaseCorrelator):
                     continue
                 
                 # Check time window from the first item in current cluster
-                if ev["timestamp"] - current_cluster[0]["timestamp"] <= self.time_window:
+                if ev.timestamp - current_cluster[0].timestamp <= self.time_window:
                     current_cluster.append(ev)
                 else:
                     # Emit current cluster

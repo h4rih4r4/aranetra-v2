@@ -64,7 +64,9 @@ def _cluster(
     correlation_type: CorrelationType = CorrelationType.HOST,
     key: str = "host-1",
 ) -> EvidenceCluster:
-    return EvidenceCluster.create(correlation_type, key, items)
+    from app.schemas.correlation import EvidenceItem
+    ev_items = [EvidenceItem(**item) for item in items]
+    return EvidenceCluster.create(correlation_type, key, ev_items)
 
 
 def _persisted(
@@ -174,17 +176,26 @@ class TestEvidencePersisterUnit:
         return session
 
     def test_persister_raises_on_missing_source_alert_id(self):
+        from app.schemas.correlation import EvidenceItem
         bad_ev = _ev()
-        del bad_ev["source_alert_id"]
-        cluster = _cluster([bad_ev])
+        bad_ev["source_alert_id"] = None
+        # Bypass pydantic validation to test the persister's safeguard
+        item = EvidenceItem.model_construct(**bad_ev)
+        cluster = EvidenceCluster.model_construct(
+            cluster_id="c1", correlation_type=CorrelationType.HOST, correlation_key="h1", evidence_items=[item]
+        )
         with pytest.raises(ValueError, match="source_alert_id"):
             self.persister.persist([cluster], self._mock_session())
 
     def test_persister_raises_before_any_insert(self):
         """Validation must happen before session.add() is called."""
+        from app.schemas.correlation import EvidenceItem
         bad_ev = _ev()
-        del bad_ev["source_alert_id"]
-        cluster = _cluster([bad_ev])
+        bad_ev["source_alert_id"] = None
+        item = EvidenceItem.model_construct(**bad_ev)
+        cluster = EvidenceCluster.model_construct(
+            cluster_id="c1", correlation_type=CorrelationType.HOST, correlation_key="h1", evidence_items=[item]
+        )
         session = self._mock_session()
         with pytest.raises(ValueError):
             self.persister.persist([cluster], session)
@@ -202,18 +213,50 @@ class TestEvidencePersisterUnit:
         assert session.add.call_count == 1
 
     def test_persister_does_not_mutate_input_dicts(self):
-        ev = _ev()
-        original_keys = set(ev.keys())
-        original_values = dict(ev)
-        cluster = _cluster([ev])
+        from app.schemas.correlation import EvidenceItem
+        ev_dict = _ev()
+        ev_item = EvidenceItem(**ev_dict)
+        original_dump = ev_item.model_dump()
+        cluster = EvidenceCluster.create(CorrelationType.HOST, "h1", [ev_item])
         self.persister.persist([cluster], self._mock_session())
-        assert set(ev.keys()) == original_keys
-        for k, v in original_values.items():
-            assert ev[k] == v
+        assert ev_item.model_dump() == original_dump
 
     def test_persister_empty_clusters(self):
         results = self.persister.persist([], self._mock_session())
         assert results == []
+
+    def test_unknown_extractor_fields_survive_round_trip(self):
+        """Epic 8 — ADR-009 extra='allow' contract verification.
+
+        Fields injected by a BaseExtractor that are not declared on EvidenceItem
+        (e.g. a future extractor-specific payload) must survive:
+          EvidenceItem(**dict) → EvidenceCluster → EvidencePersister
+          → PersistedEvidence.original_dict
+
+        Regression guard: if model_config extra='allow' is ever removed, this
+        test will fail, surfacing the data-loss immediately.
+        """
+        from app.schemas.correlation import EvidenceItem
+        ev_dict = _ev()
+        ev_dict["extractor_specific_payload"] = {"rule_name": "custom-rule", "score": 99}
+        ev_dict["future_field"] = "future_value"
+
+        ev_item = EvidenceItem(**ev_dict)
+        # Confirm extra fields are retained on the model itself
+        assert ev_item.model_extra["extractor_specific_payload"] == {"rule_name": "custom-rule", "score": 99}
+        assert ev_item.model_extra["future_field"] == "future_value"
+
+        cluster = EvidenceCluster.create(CorrelationType.HOST, "h1", [ev_item])
+        results = self.persister.persist([cluster], self._mock_session())
+
+        assert len(results) == 1
+        original = results[0].original_dict
+        assert original["extractor_specific_payload"] == {"rule_name": "custom-rule", "score": 99}
+        assert original["future_field"] == "future_value"
+        # Core fields must also survive
+        assert "source_alert_id" in original
+        assert "type" in original
+        assert "timestamp" in original
 
     def test_persister_cluster_ids_union_across_clusters(self):
         """Same evidence item in two clusters: cluster_ids must contain both cluster_ids."""

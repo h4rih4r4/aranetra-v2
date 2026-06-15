@@ -88,10 +88,10 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 8 — EvidenceItem Schema Enforcement
-**Status:** 📄 NEEDS EPIC DOC  
-**Version:** `v0.8.0` (target)  
-**Epic Document:** `docs/epics/epic_08_evidence_item_schema.md` — not yet created  
-**Summary:** Introduce a typed `EvidenceItem` Pydantic model to replace `Dict[str, Any]` in `EvidenceCluster.evidence_items`. Resolves TD-02. Requires updates to all correlators and downstream consumers.
+**Status:** ✅ COMPLETE  
+**Version:** `v0.8.0`  
+**Epic Document:** `docs/epics/epic_08_evidence_item_schema.md`  
+**Summary:** Introduced `EvidenceItem` Pydantic model with `extra='allow'` in `backend/app/schemas/correlation.py`. Updated `EvidenceCluster.evidence_items` to `List[EvidenceItem]`. `CorrelationEngine` converts extractor dicts to `EvidenceItem` at the gateway. All correlators (`HostCorrelator`, `UserCorrelator`, `IOCCorrelator`, `AttackChainCorrelator`) and `BaseCorrelator` updated to consume typed objects. `EvidencePersister` updated to read attributes and reconstruct `original_dict` via `model_dump(mode='python')`. Unknown extractor fields preserved through round-trip. Resolves TD-02. Accepts TD-15.
 
 ---
 

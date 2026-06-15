@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v0.7.0`** — Epic 7 complete (Auth and DNS Extractor Coverage).
+**`v0.8.0`** — Epic 8 complete (EvidenceItem Schema Enforcement).
 
 ---
 
@@ -43,31 +43,31 @@ Raw Alert
 | 5 | AI Narrative Engine | ✅ COMPLETE |
 | 6 | MITRE ATT&CK Mapping | ✅ COMPLETE |
 | 7 | Auth and DNS Extractor Coverage | ✅ COMPLETE |
-| 8 | EvidenceItem Schema Enforcement | 📄 NEEDS EPIC DOC |
+| 8 | EvidenceItem Schema Enforcement | ✅ COMPLETE |
 | 9 | REST API Layer | 📄 NEEDS EPIC DOC |
 | 10 | Production Hardening | 📄 NEEDS EPIC DOC |
 
 ---
 
-## What Was Done In The Last Session (2026-06-13)
+## What Was Done In The Last Session (2026-06-15)
 
-1. Audited and fixed Timeline contract bug affecting Epic 4/5 (expanded `TimelineEntrySchema` to forward structured fields).
-2. Implemented Epic 7 Auth and DNS extractors and factory routing.
-3. Updated Narrative Client and MITRE static rules for Auth/DNS.
-4. Verified all tests passing (120 unit tests).
-5. Closed Epic 7 documentation and governance.
+1. Synchronized `docs/epics/epic_08_evidence_item_schema.md` with the implemented Epic 8 state.
+2. Marked Epic 8 as `COMPLETE` and added a closure summary with the final test outcome.
+3. Converted the implementation plan into a completed implementation summary.
+4. Checked off the Epic 8 completion checklist items that are now satisfied.
+5. Confirmed `docs/decisions.md`, `docs/roadmap.md`, and `docs/project_state.md` remain aligned with ADR-009, TD-02, and TD-15.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 8 Governance
+### Priority 1 — Epic 9: REST API Layer
 
-Epic 8 cannot start until `docs/epics/epic_08_evidence_item_schema.md` is written and approved.
+Epic 8 is closed. Next step: create `docs/epics/epic_09_rest_api.md` per Governance Rule 0 before any implementation begins.
 
 ### Priority 2 — Resolve TD-14
 
-Standardize `RegistryExtractor` fields to resolve TD-14 schema drift.
+Standardize `RegistryExtractor` fields to resolve TD-14 schema drift (can be done as a bug fix without a new epic).
 
 ---
 
@@ -101,11 +101,13 @@ Standardize `RegistryExtractor` fields to resolve TD-14 schema drift.
 
 | ID | Severity | Summary |
 |----|----------|---------|
-| TD-02 | MEDIUM | `EvidenceCluster.evidence_items` is `List[Dict[str, Any]]` — no inner schema |
+| TD-02 | MEDIUM | **RESOLVED v0.8.0** — `EvidenceItem` Pydantic model introduced |
+| TD-04 | LOW | Integration tests require live PostgreSQL; fail with Connection Refused in CI |
 | TD-11 | LOW | `story_mitre_mappings.evidence_ids` has no DB-level FK enforcement |
 | TD-12 | LOW | Static MITRE rules under-cover the ATT&CK matrix |
 | TD-13 | LOW | Narrative/MITRE tests directly instantiate `EvidenceCluster` instead of `InvestigationTimelineSchema` fixtures |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. Maps fields to target_object/image instead of standard file_path/process_name. |
+| TD-15 | LOW | `EvidenceItem` and `Evidence` ORM share the same column surface but are maintained separately (accepted trade-off, ADR-009). |
 
 Full table: `docs/project_state.md` → "Open Technical Debt"
 
@@ -156,4 +158,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-13 by Antigravity (session 9b77f98a)*
+*Last updated: 2026-06-14 by Antigravity*

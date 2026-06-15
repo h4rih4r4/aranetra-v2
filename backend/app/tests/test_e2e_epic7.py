@@ -198,7 +198,7 @@ class TestCorrelationStage:
         clusters = self.engine.run([dns_ev])
         host_clusters = [c for c in clusters if c.correlation_type == CorrelationType.HOST]
         assert len(host_clusters) == 1
-        assert host_clusters[0].evidence_items[0]["type"] == EvidenceType.dns
+        assert host_clusters[0].evidence_items[0].type == EvidenceType.dns
 
     def test_dns_does_not_trigger_spurious_chain(self):
         """DNS evidence alone must not trigger any ATTACK_CHAIN cluster."""
@@ -223,8 +223,9 @@ class TestTimelineAssemblyStage:
         self.assembler = TimelineAssembler()
 
     def test_auth_evidence_assembles_into_timeline_entry(self):
+        from app.schemas.correlation import EvidenceItem
         auth_ev = self.factory.process_alert(_auth_alert(), str(ALERT_AUTH))[0]
-        cluster = EvidenceCluster.create(CorrelationType.HOST, "WIN-SRV-01", [auth_ev])
+        cluster = EvidenceCluster.create(CorrelationType.HOST, "WIN-SRV-01", [EvidenceItem(**auth_ev)])
         persisted = _to_persisted(auth_ev, [cluster.cluster_id])
 
         timeline = self.assembler.assemble([persisted])
@@ -233,8 +234,9 @@ class TestTimelineAssemblyStage:
         assert timeline.entries[0].source_alert_id == uuid.UUID(str(ALERT_AUTH))
 
     def test_dns_evidence_assembles_into_timeline_entry(self):
+        from app.schemas.correlation import EvidenceItem
         dns_ev = self.factory.process_alert(_dns_alert(), str(ALERT_DNS))[0]
-        cluster = EvidenceCluster.create(CorrelationType.HOST, "WIN-SRV-01", [dns_ev])
+        cluster = EvidenceCluster.create(CorrelationType.HOST, "WIN-SRV-01", [EvidenceItem(**dns_ev)])
         persisted = _to_persisted(dns_ev, [cluster.cluster_id])
 
         timeline = self.assembler.assemble([persisted])
@@ -244,11 +246,12 @@ class TestTimelineAssemblyStage:
 
     def test_auth_process_chain_orders_correctly(self):
         """Auth then Process must appear in chronological order in the timeline."""
+        from app.schemas.correlation import EvidenceItem
         factory = EvidenceExtractorFactory()
         auth_ev = factory.process_alert(_auth_alert(offset=0), str(ALERT_AUTH))[0]
         proc_ev = factory.process_alert(_process_alert(offset=30), str(ALERT_PROC))[0]
 
-        cluster = EvidenceCluster.create(CorrelationType.ATTACK_CHAIN, "Auth->Process", [auth_ev, proc_ev])
+        cluster = EvidenceCluster.create(CorrelationType.ATTACK_CHAIN, "Auth->Process", [EvidenceItem(**auth_ev), EvidenceItem(**proc_ev)])
         items = [
             _to_persisted(auth_ev, [cluster.cluster_id]),
             _to_persisted(proc_ev, [cluster.cluster_id]),

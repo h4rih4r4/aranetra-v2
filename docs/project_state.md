@@ -6,7 +6,7 @@ This document is the single source of truth for the current state of the aranetr
 
 ## Current Version
 
-`v0.7.0` — Epic 7 complete (Auth and DNS Extractor Coverage). Governance v2 active.
+`v0.8.0` — Epic 8 complete (EvidenceItem Schema Enforcement). Governance v2 active.
 
 ---
 
@@ -120,12 +120,30 @@ Delivered:
 
 ---
 
-## Open Technical Debt
+### Epic 8 — EvidenceItem Schema Enforcement
+**Status:** COMPLETE  
+**Version:** `v0.8.0`  
+**Epic Document:** `docs/epics/epic_08_evidence_item_schema.md`
+
+Delivered:
+- `EvidenceItem` Pydantic model in `backend/app/schemas/correlation.py` with `extra='allow'` to preserve unknown extractor fields.
+- `EvidenceCluster.evidence_items` typed as `List[EvidenceItem]`.
+- `CorrelationEngine.run()` converts extractor dicts to `EvidenceItem` at the gateway (single conversion point).
+- `BaseCorrelator.correlate()` signature updated to `List[EvidenceItem]`.
+- All correlators (`HostCorrelator`, `UserCorrelator`, `IOCCorrelator`, `AttackChainCorrelator`) updated to use typed attribute access.
+- `EvidencePersister` updated: reads `EvidenceItem` attributes, reconstructs `original_dict` via `model_dump(mode='python')` preserving the `PersistedEvidence` contract.
+- Test suite migrated: correlation, timeline, narrative, MITRE, and E2E fixtures updated.
+- `test_unknown_extractor_fields_survive_round_trip` added to verify `extra='allow'` contract.
+- Resolves TD-02. Introduces TD-15 (accepted schema synchronization burden).
+
+---
+
+
 
 | ID | Severity | Description | Location |
 |----|----------|-------------|----------|
 | TD-01 | HIGH | **RESOLVED** in v0.7.0. `EvidenceType.auth` and `EvidenceType.dns` now have dedicated extractors. | `extractors/`, `chain_rules.json` |
-| TD-02 | MEDIUM | `EvidenceCluster.evidence_items` is typed as `List[Dict[str, Any]]` with no inner schema. The shape of each item is enforced only by convention. A malformed extractor dict would not be caught until runtime. | `schemas/correlation.py` |
+| TD-02 | MEDIUM | **RESOLVED** in v0.8.0. `EvidenceItem` Pydantic model introduced. `EvidenceCluster.evidence_items` is now `List[EvidenceItem]`. | `schemas/correlation.py` |
 | TD-04 | LOW | Integration tests requiring the DB (e.g., test_models.py, test_mitre_mapping.py) hardcode the connection string, assume external Alembic migration, and will fail abruptly in environments without a live PostgreSQL instance. | `tests/*.py` |
 | TD-05 | LOW | `AttackChainCorrelator` only evaluates 2-stage rules. The `stages` array in `chain_rules.json` supports arbitrary length but chains of 3+ stages are silently ignored. | `correlation/chain.py` |
 | TD-07 | LOW | `RuleBasedAIClient` produces lower-quality narratives than an LLM. | `narrative/client.py` |
@@ -135,6 +153,7 @@ Delivered:
 | TD-12 | LOW | Static MITRE rules under-cover the ATT&CK matrix. | `mitre/rules.py` |
 | TD-13 | LOW | Narrative and MITRE tests instantiate `EvidenceCluster` directly. Future work: introduce helper fixtures that provide `InvestigationTimelineSchema` instead of constructing upstream correlation DTOs. | `tests/test_narrative.py`, `tests/test_mitre_mapping.py` |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. RegistryExtractor maps fields to target_object and image instead of standard Epic 1 columns file_path and process_name. This causes downstream TimelineEntrySchema fields to remain null and Narrative Engine fallback strings to appear. | extractors/registry.py, narrative/client.py |
+| TD-15 | LOW | `EvidenceItem` (Pydantic) and `Evidence` (SQLAlchemy) share the same column surface but are maintained separately. Any new column added to the ORM model must be manually mirrored on `EvidenceItem`. Accepted as permanent design trade-off per ADR-009. | `schemas/correlation.py`, `models/evidence.py` |
 
 ---
 
@@ -147,13 +166,13 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 | `source_alert_id` present in `Evidence` model | PASS | Non-nullable FK to `alerts.id`. |
 | Extractor populates `source_alert_id` | PASS | Set in `BaseExtractor.extract()`, never overridden. |
 | `source_alert_id` survives into evidence dicts | PASS | Dict passed by reference; no filtering applied. |
-| `source_alert_id` survives into `EvidenceCluster.evidence_items` | PASS | All correlators pass raw dicts verbatim. |
+| `source_alert_id` survives into `EvidenceCluster.evidence_items` | PASS | All correlators receive typed `EvidenceItem` objects; `source_alert_id` is a required field (Epic 8). |
 | `AttackChainCorrelator` enum/string comparison | PASS | `EvidenceType(str, Enum)` constructor call on the RHS correctly resolves JSON strings to enum members. |
-| `auth`/`dns` extractor coverage | FAIL | No extractors exist for these two declared types (see TD-01). |
-| Inner dict schema enforcement | WARNING | No `EvidenceItem` schema (see TD-02). |
-| Pre-persistence `id` availability | ~~WARNING~~ **RESOLVED** | TD-03 resolved in Epic 4 by `EvidencePersister`. Evidence `id` is now assigned before any downstream consumer references it. |
+| `auth`/`dns` extractor coverage | ~~FAIL~~ **RESOLVED** | TD-01 resolved in Epic 7. `AuthExtractor` and `DnsExtractor` implemented. |
+| Inner dict schema enforcement | ~~WARNING~~ **RESOLVED** | TD-02 resolved in Epic 8 by `EvidenceItem` Pydantic model. |
+| Pre-persistence `id` availability | ~~WARNING~~ **RESOLVED** | TD-03 resolved in Epic 4 by `EvidencePersister`. |
 
-**Overall provenance chain verdict (updated after Epic 4): PASS** — TD-03 resolved. Remaining open items are TD-01 (auth/dns extractors) and TD-02 (untyped evidence_items), both tracked in Open Technical Debt above.
+**Overall provenance chain verdict (updated after Epic 8): PASS** — TD-01, TD-02, TD-03 all resolved. Remaining open technical debt tracked above.
 
 ---
 
@@ -166,4 +185,4 @@ None currently.
 
 ## Next Milestone
 
-`v0.8.0` — Epic 8: EvidenceItem Schema Enforcement.
+`v0.9.0` — Epic 9: REST API Layer.

@@ -8,9 +8,10 @@ from app.schemas.correlation import CorrelationType
 def sample_evidence():
     now = datetime.now(timezone.utc)
     
+    import uuid
     return [
         {
-            "id": "ev-1",
+            "source_alert_id": uuid.uuid4(),
             "type": EvidenceType.process,
             "timestamp": now,
             "host_id": "host-a",
@@ -20,7 +21,7 @@ def sample_evidence():
             "data": {}
         },
         {
-            "id": "ev-2",
+            "source_alert_id": uuid.uuid4(),
             "type": EvidenceType.network,
             "timestamp": now + timedelta(minutes=1),
             "host_id": "host-a",
@@ -30,7 +31,7 @@ def sample_evidence():
             "data": {}
         },
         {
-            "id": "ev-3",
+            "source_alert_id": uuid.uuid4(),
             "type": EvidenceType.file,
             "timestamp": now + timedelta(minutes=2),
             "host_id": "host-b",
@@ -40,7 +41,7 @@ def sample_evidence():
             "data": {}
         },
         {
-            "id": "ev-4",
+            "source_alert_id": uuid.uuid4(),
             "type": EvidenceType.process,
             "timestamp": now + timedelta(minutes=3),
             "host_id": "host-b",
@@ -126,7 +127,8 @@ def test_new_chains_can_be_added(sample_evidence):
         ev2["host_id"] = ev1["host_id"] # must be same host
         ev2["timestamp"] = ev1["timestamp"] + timedelta(seconds=1)
         
-        test_evidence = [ev1, ev2]
+        from app.schemas.correlation import EvidenceItem
+        test_evidence = [EvidenceItem(**ev1), EvidenceItem(**ev2)]
         
         correlator = AttackChainCorrelator(rules_path=temp_path)
         clusters = correlator.correlate(test_evidence)

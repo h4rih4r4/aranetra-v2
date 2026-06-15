@@ -2,7 +2,7 @@ import os
 import json
 from typing import List, Dict, Any
 from collections import defaultdict
-from app.schemas.correlation import EvidenceCluster, CorrelationType
+from app.schemas.correlation import EvidenceCluster, CorrelationType, EvidenceItem
 from app.models.evidence import EvidenceType
 from .base import BaseCorrelator
 
@@ -18,15 +18,15 @@ class AttackChainCorrelator(BaseCorrelator):
         with open(rules_path, "r") as f:
             self.rules = json.load(f)
 
-    def correlate(self, evidence_list: List[Dict[str, Any]]) -> List[EvidenceCluster]:
+    def correlate(self, evidence_list: List[EvidenceItem]) -> List[EvidenceCluster]:
         by_host = defaultdict(list)
         for ev in evidence_list:
-            if ev.get("host_id"):
-                by_host[ev["host_id"]].append(ev)
+            if ev.host_id:
+                by_host[ev.host_id].append(ev)
                 
         clusters = []
         for host_id, evs in by_host.items():
-            evs_sorted = sorted(evs, key=lambda x: x["timestamp"])
+            evs_sorted = sorted(evs, key=lambda x: x.timestamp)
             
             # Simple bounded lookahead window for small clusters
             n = len(evs_sorted)
@@ -42,7 +42,7 @@ class AttackChainCorrelator(BaseCorrelator):
                         stages = rule.get("stages", [])
                         if len(stages) == 2:
                             # Evaluate 2-stage rules
-                            if ev1["type"] == EvidenceType(stages[0]) and ev2["type"] == EvidenceType(stages[1]):
+                            if ev1.type == EvidenceType(stages[0]) and ev2.type == EvidenceType(stages[1]):
                                 chain_detected = True
                                 chain_name = rule["name"]
                                 break
