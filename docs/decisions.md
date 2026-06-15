@@ -279,3 +279,38 @@ Introduce `EvidenceItem` as a first-class Pydantic model. Change `EvidenceCluste
 - **Option A+ (Validation Schema Only):** Rejected. It combines much of the maintenance cost of Option B while retaining the downstream limitations of Option A, adding an abstraction without fully utilizing it.
 - **Option C (Full Typed Pipeline):** Rejected. It is a breaking change for the core Epic 2 extractor contract, requiring high migration effort across all existing test fixtures, which violates the Epics 1-5 feature freeze.
 
+---
+
+## ADR-010 — Epic 9 REST API Layer
+
+**Date:** 2026-06-15
+**Status:** ACCEPTED
+
+### Context
+Epic 9 introduces the first external HTTP interface for Aranetra. The existing investigation engines are complete and must remain unchanged. The API layer needs to expose the current pipeline through a stable surface without refactoring internal engine contracts or transaction ownership.
+
+### Decision
+Implement a FastAPI-based REST API layer as a thin orchestration boundary over the existing engine stack.
+
+1. `POST /investigations` accepts raw alert payloads.
+2. Investigation execution is synchronous in v0.9.0.
+3. Non-health endpoints require API key authentication.
+4. Existing UUID primary keys are exposed as opaque identifiers.
+5. Pagination and filtering are deferred in v0.9.0.
+6. The API layer orchestrates existing engines only and does not alter their contracts.
+
+### Consequences
+- **Positive:** Small implementation scope.
+- **Positive:** Strong portfolio/demo value.
+- **Positive:** Reuses the existing architecture without changing core pipeline boundaries.
+- **Positive:** Easy to test because the API wraps deterministic in-process components.
+- **Negative:** Long-running investigations may eventually require async processing.
+- **Negative:** API key authentication is not suitable for multi-user deployments.
+- **Negative:** Pagination and search are deferred, which limits collection-style querying in v0.9.0.
+
+### Alternatives Rejected
+- **Alert-reference-only ingestion:** Rejected because Epic 9 should not depend on a separate alert retrieval surface that does not yet exist.
+- **Async-first architecture:** Rejected because it adds jobs, polling, retries, and persistence complexity beyond the scope of v0.9.0.
+- **JWT/OAuth2-first authentication:** Rejected because it requires identity-provider integration and adds unnecessary platform overhead for the initial release.
+- **Public identifier abstraction layer:** Rejected because existing UUIDs are sufficient as opaque identifiers for v0.9.0 and introducing a second ID system adds avoidable complexity.
+- **Pagination/filtering in v0.9.0:** Rejected because there is no collection-heavy API surface yet, so the added implementation cost does not justify the benefit.

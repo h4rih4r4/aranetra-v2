@@ -96,9 +96,9 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 9 — REST API Layer
-**Status:** 📄 NEEDS EPIC DOC  
+**Status:** 📝 DESIGN REVIEW  
 **Version:** `v0.9.0` (target)  
-**Epic Document:** `docs/epics/epic_09_rest_api.md` — not yet created  
+**Epic Document:** `docs/epics/epic_09_rest_api.md`  
 **Summary:** Expose investigation pipeline via a FastAPI REST API. Endpoints for alert ingestion, evidence query, cluster retrieval, and story management.
 
 ---

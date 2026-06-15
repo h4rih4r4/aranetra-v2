@@ -51,11 +51,11 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-15)
 
-1. Synchronized `docs/epics/epic_08_evidence_item_schema.md` with the implemented Epic 8 state.
-2. Marked Epic 8 as `COMPLETE` and added a closure summary with the final test outcome.
-3. Converted the implementation plan into a completed implementation summary.
-4. Checked off the Epic 8 completion checklist items that are now satisfied.
-5. Confirmed `docs/decisions.md`, `docs/roadmap.md`, and `docs/project_state.md` remain aligned with ADR-009, TD-02, and TD-15.
+1. Created `docs/epics/epic_09_rest_api.md` as the Epic 9 design proposal.
+2. Defined the hybrid API scope, candidate endpoints, architecture, risks, and open questions.
+3. Updated `docs/roadmap.md` to mark Epic 9 as `DESIGN REVIEW`.
+4. Preserved the existing engine architecture and core contracts in the Epic 9 proposal.
+5. Kept the Epic 9 design doc aligned with governance requirements for the next approval step.
 
 ---
 
@@ -63,7 +63,7 @@ Raw Alert
 
 ### Priority 1 — Epic 9: REST API Layer
 
-Epic 8 is closed. Next step: create `docs/epics/epic_09_rest_api.md` per Governance Rule 0 before any implementation begins.
+Epic 9 design doc exists. Next step: review and approve the design, then add the required ADR before any implementation begins.
 
 ### Priority 2 — Resolve TD-14
 
