@@ -1,10 +1,14 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status, Security
 from fastapi.security.api_key import APIKeyHeader
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.api.services.investigation_service import create_investigation
-from app.api.schemas import InvestigationCreateResponse
+from app.api.services.investigation_service import create_investigation, get_investigation_by_id, get_investigation_story_by_id, get_investigation_mitre_by_id
+from app.api.schemas import InvestigationCreateResponse, InvestigationSummaryResponse, InvestigationStoryResponse, InvestigationMitreResponse
+
+
 
 # Security
 API_KEY = "SECRET_API_KEY"  # In production, use environment variable
@@ -36,3 +40,42 @@ def create_investigation_endpoint(
 ):
     investigation_id = create_investigation(raw_alert, db_session)
     return {"investigation_id": investigation_id}
+
+
+@router.get(
+    "/{investigation_id}",
+    response_model=InvestigationSummaryResponse,
+)
+def get_investigation_endpoint(
+    investigation_id: UUID,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    story = get_investigation_by_id(investigation_id, db_session)
+    return story
+
+
+@router.get(
+    "/{investigation_id}/story",
+    response_model=InvestigationStoryResponse,
+)
+def get_investigation_story_endpoint(
+    investigation_id: UUID,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    story = get_investigation_story_by_id(investigation_id, db_session)
+    return story
+
+
+@router.get(
+    "/{investigation_id}/story/mitre",
+    response_model=InvestigationMitreResponse,
+)
+def get_investigation_mitre_endpoint(
+    investigation_id: UUID,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    story = get_investigation_mitre_by_id(investigation_id, db_session)
+    return story

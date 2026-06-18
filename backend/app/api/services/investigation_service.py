@@ -1,6 +1,9 @@
 from uuid import UUID
-from sqlalchemy.orm import Session
+from typing import Any
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session, joinedload
 
+from app.models.attack_story import AttackStory
 from app.models.stubs import Alert
 from app.engine.investigation.extractor import EvidenceExtractorFactory
 from app.engine.investigation.correlator import CorrelationEngine
@@ -73,3 +76,43 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
         # Rollback on any error to clear partial writes.
         db_session.rollback()
         raise
+
+
+def get_investigation_by_id(investigation_id: UUID, db_session: Session) -> AttackStory:
+    story = db_session.query(AttackStory).filter(AttackStory.id == investigation_id).first()
+    if not story:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Investigation not found",
+        )
+    return story
+
+
+def get_investigation_story_by_id(investigation_id: UUID, db_session: Session) -> AttackStory:
+    story = (
+        db_session.query(AttackStory)
+        .options(joinedload(AttackStory.reasonings))
+        .filter(AttackStory.id == investigation_id)
+        .first()
+    )
+    if not story:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Investigation not found",
+        )
+    return story
+
+
+def get_investigation_mitre_by_id(investigation_id: UUID, db_session: Session) -> AttackStory:
+    story = (
+        db_session.query(AttackStory)
+        .options(joinedload(AttackStory.mitre_mappings))
+        .filter(AttackStory.id == investigation_id)
+        .first()
+    )
+    if not story:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Investigation not found",
+        )
+    return story
