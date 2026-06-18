@@ -5,8 +5,23 @@ from fastapi.security.api_key import APIKeyHeader
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.api.services.investigation_service import create_investigation, get_investigation_by_id, get_investigation_story_by_id, get_investigation_mitre_by_id
-from app.api.schemas import InvestigationCreateResponse, InvestigationSummaryResponse, InvestigationStoryResponse, InvestigationMitreResponse
+from app.api.services.investigation_service import (
+    create_investigation,
+    get_investigation_by_id,
+    get_investigation_story_by_id,
+    get_investigation_mitre_by_id,
+    get_investigation_evidence_by_id,
+    get_investigation_timeline_by_id,
+)
+from app.api.schemas import (
+    InvestigationCreateResponse,
+    InvestigationSummaryResponse,
+    InvestigationStoryResponse,
+    InvestigationMitreResponse,
+    EvidenceResponse,
+    InvestigationTimelineReadResponse,
+)
+
 
 
 
@@ -79,3 +94,29 @@ def get_investigation_mitre_endpoint(
 ):
     story = get_investigation_mitre_by_id(investigation_id, db_session)
     return story
+
+
+@router.get(
+    "/{investigation_id}/evidence",
+    response_model=list[EvidenceResponse],
+)
+def get_investigation_evidence_endpoint(
+    investigation_id: UUID,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    evidence = get_investigation_evidence_by_id(investigation_id, db_session)
+    return evidence
+
+
+@router.get(
+    "/{investigation_id}/timeline",
+    response_model=InvestigationTimelineReadResponse,
+)
+def get_investigation_timeline_endpoint(
+    investigation_id: UUID,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    timeline = get_investigation_timeline_by_id(investigation_id, db_session)
+    return timeline

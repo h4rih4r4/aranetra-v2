@@ -1,6 +1,9 @@
 from pydantic import BaseModel, Field
 from uuid import UUID
 from datetime import datetime
+from typing import Any
+from app.models.evidence import EvidenceType
+
 
 
 
@@ -74,5 +77,48 @@ class InvestigationMitreResponse(BaseModel):
         default_factory=list,
         description="MITRE ATT&CK mappings associated with this investigation story.",
     )
+
+    model_config = {"from_attributes": True}
+
+
+class EvidenceResponse(BaseModel):
+    id: UUID = Field(..., description="Unique evidence ID.")
+    source_alert_id: UUID = Field(..., description="The unique identifier of the source alert.")
+    type: EvidenceType = Field(..., description="Type of evidence.")
+    timestamp: datetime = Field(..., description="Timestamp of the event.")
+    host_id: str | None = Field(None, description="Host ID associated with the evidence.")
+    user_id: str | None = Field(None, description="User ID associated with the evidence.")
+    process_name: str | None = Field(None, description="Process name associated with the evidence.")
+    ip_address: str | None = Field(None, description="IP address associated with the evidence.")
+    file_path: str | None = Field(None, description="File path associated with the evidence.")
+    hash: str | None = Field(None, description="Hash associated with the evidence.")
+    data: dict[str, Any] = Field(default_factory=dict, description="Additional evidence data.")
+    created_at: datetime | None = Field(None, description="Timestamp when the evidence was created.")
+
+    model_config = {"from_attributes": True}
+
+
+class TimelineEntryReadResponse(BaseModel):
+    sequence_order: int = Field(..., ge=1, description="1-indexed position in the timeline.")
+    evidence_id: UUID = Field(..., description="PK of the persisted Evidence row.")
+    source_alert_id: UUID = Field(..., description="FK to the originating Alert row.")
+    timestamp: datetime = Field(..., description="Timestamp of the event.")
+    type: EvidenceType = Field(..., description="Type of evidence.")
+    host_id: str | None = Field(None, description="Host ID associated with the evidence.")
+    user_id: str | None = Field(None, description="User ID associated with the evidence.")
+    process_name: str | None = Field(None, description="Process name associated with the evidence.")
+    ip_address: str | None = Field(None, description="IP address associated with the evidence.")
+    file_path: str | None = Field(None, description="File path associated with the evidence.")
+    hash: str | None = Field(None, description="Hash associated with the evidence.")
+    data: dict[str, Any] = Field(default_factory=dict, description="Additional evidence data.")
+
+    model_config = {"from_attributes": True}
+
+
+class InvestigationTimelineReadResponse(BaseModel):
+    timeline_id: str = Field(..., description="Stable timeline identifier based on the investigation ID.")
+    created_at: datetime | None = Field(None, description="Timestamp when the timeline was created.")
+    entry_count: int = Field(..., ge=0, description="Total number of entries in the timeline.")
+    entries: list[TimelineEntryReadResponse] = Field(default_factory=list, description="Ordered timeline entries.")
 
     model_config = {"from_attributes": True}

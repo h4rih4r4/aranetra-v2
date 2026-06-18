@@ -355,3 +355,264 @@ def test_get_mitre_not_found():
             assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
+
+
+def test_successful_get_evidence():
+    """Test successful GET evidence list with valid API key."""
+    from datetime import datetime
+    from unittest.mock import MagicMock
+    from app.models.evidence import EvidenceType
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+        mock_evidence = MagicMock()
+        mock_evidence.id = uuid.uuid4()
+        mock_evidence.source_alert_id = uuid.uuid4()
+        mock_evidence.type = EvidenceType.process
+        mock_evidence.timestamp = datetime.utcnow()
+        mock_evidence.host_id = "test-host"
+        mock_evidence.user_id = "test-user"
+        mock_evidence.process_name = "test.exe"
+        mock_evidence.ip_address = "192.168.1.1"
+        mock_evidence.file_path = None
+        mock_evidence.hash = None
+        mock_evidence.data = {"cmdline": "test.exe --help"}
+        mock_evidence.created_at = datetime.utcnow()
+
+        with patch(
+            "app.api.routers.investigations.get_investigation_evidence_by_id",
+            return_value=[mock_evidence],
+        ):
+            response = client.get(
+                f"/investigations/{investigation_id}/evidence",
+                headers={"X-API-Key": VALID_API_KEY},
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert isinstance(data, list)
+            assert len(data) == 1
+            assert data[0]["id"] == str(mock_evidence.id)
+            assert data[0]["source_alert_id"] == str(mock_evidence.source_alert_id)
+            assert data[0]["type"] == "process"
+            assert data[0]["host_id"] == "test-host"
+            assert data[0]["process_name"] == "test.exe"
+            assert data[0]["ip_address"] == "192.168.1.1"
+            assert data[0]["data"] == {"cmdline": "test.exe --help"}
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_evidence_unauthorized():
+    """Test GET evidence returns 403 with missing or invalid API key."""
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+
+        response = client.get(
+            f"/investigations/{investigation_id}/evidence",
+            headers={"X-API-Key": "WRONG_KEY"},
+        )
+        assert response.status_code == 403
+        assert "detail" in response.json()
+
+        response = client.get(
+            f"/investigations/{investigation_id}/evidence",
+        )
+        assert response.status_code == 403
+        assert "detail" in response.json()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_evidence_not_found():
+    """Test GET evidence returns 404 when investigation does not exist."""
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+        with patch(
+            "app.api.routers.investigations.get_investigation_evidence_by_id",
+            side_effect=HTTPException(status_code=404, detail="Investigation not found"),
+        ):
+            response = client.get(
+                f"/investigations/{investigation_id}/evidence",
+                headers={"X-API-Key": VALID_API_KEY},
+            )
+            assert response.status_code == 404
+            assert "detail" in response.json()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_evidence_empty_list():
+    """Test GET evidence returns 200 and empty list when investigation exists but has no evidence."""
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+        with patch(
+            "app.api.routers.investigations.get_investigation_evidence_by_id",
+            return_value=[],
+        ):
+            response = client.get(
+                f"/investigations/{investigation_id}/evidence",
+                headers={"X-API-Key": VALID_API_KEY},
+            )
+            assert response.status_code == 200
+            assert response.json() == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_successful_get_timeline():
+    """Test successful GET timeline with valid API key."""
+    from datetime import datetime
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+        mock_timeline = {
+            "timeline_id": str(investigation_id),
+            "created_at": datetime.utcnow().isoformat() + "Z",
+            "entry_count": 1,
+            "entries": [
+                {
+                    "sequence_order": 1,
+                    "evidence_id": str(uuid.uuid4()),
+                    "source_alert_id": str(uuid.uuid4()),
+                    "timestamp": datetime.utcnow().isoformat() + "Z",
+                    "type": "process",
+                    "host_id": "test-host",
+                    "user_id": "test-user",
+                    "process_name": "cmd.exe",
+                    "ip_address": None,
+                    "file_path": None,
+                    "hash": None,
+                    "data": {},
+                }
+            ]
+        }
+
+        with patch(
+            "app.api.routers.investigations.get_investigation_timeline_by_id",
+            return_value=mock_timeline,
+        ):
+            response = client.get(
+                f"/investigations/{investigation_id}/timeline",
+                headers={"X-API-Key": VALID_API_KEY},
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["timeline_id"] == str(investigation_id)
+            assert data["entry_count"] == 1
+            assert len(data["entries"]) == 1
+            assert data["entries"][0]["sequence_order"] == 1
+            assert data["entries"][0]["host_id"] == "test-host"
+            assert data["entries"][0]["process_name"] == "cmd.exe"
+            # Verify cluster_ids is NOT in response (omitted in dedicated DTO)
+            assert "cluster_ids" not in data["entries"][0]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_timeline_unauthorized():
+    """Test GET timeline returns 403 with missing or invalid API key."""
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+
+        response = client.get(
+            f"/investigations/{investigation_id}/timeline",
+            headers={"X-API-Key": "WRONG_KEY"},
+        )
+        assert response.status_code == 403
+        assert "detail" in response.json()
+
+        response = client.get(
+            f"/investigations/{investigation_id}/timeline",
+        )
+        assert response.status_code == 403
+        assert "detail" in response.json()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_timeline_not_found():
+    """Test GET timeline returns 404 when investigation does not exist."""
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        investigation_id = uuid.uuid4()
+        with patch(
+            "app.api.routers.investigations.get_investigation_timeline_by_id",
+            side_effect=HTTPException(status_code=404, detail="Investigation not found"),
+        ):
+            response = client.get(
+                f"/investigations/{investigation_id}/timeline",
+                headers={"X-API-Key": VALID_API_KEY},
+            )
+            assert response.status_code == 404
+            assert "detail" in response.json()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_get_timeline_ordering():
+    """Test that get_investigation_timeline_by_id queries and orders by sequence_order asc."""
+    from datetime import datetime, timezone
+    from unittest.mock import MagicMock
+    from app.api.services.investigation_service import get_investigation_timeline_by_id
+    from app.models.attack_story import AttackStory
+
+    mock_db = MagicMock()
+    investigation_id = uuid.uuid4()
+
+    mock_story = MagicMock()
+    mock_story.id = investigation_id
+    mock_story.created_at = datetime.now(timezone.utc)
+
+    def mock_query(model, *args):
+        query_mock = MagicMock()
+        if model == AttackStory:
+            query_mock.filter.return_value.first.return_value = mock_story
+            return query_mock
+        else:
+            ev1 = MagicMock()
+            ev1.id = uuid.uuid4()
+            ev1.source_alert_id = uuid.uuid4()
+            ev1.timestamp = datetime.now(timezone.utc)
+            ev1.type = "process"
+            ev1.host_id = "host-1"
+            ev1.user_id = None
+            ev1.process_name = "cmd.exe"
+            ev1.ip_address = None
+            ev1.file_path = None
+            ev1.hash = None
+            ev1.data = {}
+
+            ev2 = MagicMock()
+            ev2.id = uuid.uuid4()
+            ev2.source_alert_id = uuid.uuid4()
+            ev2.timestamp = datetime.now(timezone.utc)
+            ev2.type = "network"
+            ev2.host_id = "host-1"
+            ev2.user_id = None
+            ev2.process_name = None
+            ev2.ip_address = "8.8.8.8"
+            ev2.file_path = None
+            ev2.hash = None
+            ev2.data = {}
+
+            query_mock.join.return_value.filter.return_value.order_by.return_value.all.return_value = [
+                (ev1, 1),
+                (ev2, 2)
+            ]
+            return query_mock
+
+    mock_db.query.side_effect = mock_query
+
+    result = get_investigation_timeline_by_id(investigation_id, mock_db)
+
+    assert result.timeline_id == str(investigation_id)
+    assert result.entry_count == 2
+    assert result.entries[0].sequence_order == 1
+    assert result.entries[1].sequence_order == 2
+    assert result.entries[0].type == "process"
+    assert result.entries[1].type == "network"
+    assert not hasattr(result.entries[0], "cluster_ids")

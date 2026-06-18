@@ -415,7 +415,7 @@ class TestNarrativeEngineIntegration:
     def _setup_evidence(self, db_session) -> InvestigationTimelineSchema:
         """Insert a single evidence row and return a matching timeline."""
         from app.engine.investigation.timeline.persister import EvidencePersister
-        from app.schemas.correlation import EvidenceCluster
+        from app.schemas.correlation import CorrelationType, EvidenceCluster, EvidenceItem
 
         alert_id = uuid.uuid4()
         ev_dict = {
@@ -430,7 +430,7 @@ class TestNarrativeEngineIntegration:
             "hash": None,
             "data": {},
         }
-        cluster = EvidenceCluster.create("HOST", "host-1", [ev_dict])
+        cluster = EvidenceCluster.create(CorrelationType.HOST, "host-1", [EvidenceItem(**ev_dict)])
         persister = EvidencePersister()
         results = persister.persist([cluster], db_session)
         db_session.flush()

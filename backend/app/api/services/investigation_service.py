@@ -3,7 +3,10 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.attack_story import AttackStory
+from app.models.attack_story import AttackStory, StoryEvidence
+from app.models.evidence import Evidence
+from app.api.schemas import InvestigationTimelineReadResponse, TimelineEntryReadResponse
+
 from app.models.stubs import Alert
 from app.engine.investigation.extractor import EvidenceExtractorFactory
 from app.engine.investigation.correlator import CorrelationEngine
@@ -116,3 +119,64 @@ def get_investigation_mitre_by_id(investigation_id: UUID, db_session: Session) -
             detail="Investigation not found",
         )
     return story
+
+
+def get_investigation_evidence_by_id(investigation_id: UUID, db_session: Session) -> list[Evidence]:
+    story_exists = db_session.query(AttackStory.id).filter(AttackStory.id == investigation_id).first()
+    if not story_exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Investigation not found",
+        )
+
+    evidence_list = (
+        db_session.query(Evidence)
+        .join(StoryEvidence, StoryEvidence.evidence_id == Evidence.id)
+        .filter(StoryEvidence.story_id == investigation_id)
+        .order_by(StoryEvidence.sequence_order)
+        .all()
+    )
+    return evidence_list
+
+
+def get_investigation_timeline_by_id(investigation_id: UUID, db_session: Session) -> InvestigationTimelineReadResponse:
+    story = db_session.query(AttackStory).filter(AttackStory.id == investigation_id).first()
+    if not story:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Investigation not found",
+        )
+
+    evidence_rows = (
+        db_session.query(Evidence, StoryEvidence.sequence_order)
+        .join(StoryEvidence, StoryEvidence.evidence_id == Evidence.id)
+        .filter(StoryEvidence.story_id == investigation_id)
+        .order_by(StoryEvidence.sequence_order.asc())
+        .all()
+    )
+
+    entries = []
+    for ev, seq in evidence_rows:
+        entries.append(
+            TimelineEntryReadResponse(
+                sequence_order=seq,
+                evidence_id=ev.id,
+                source_alert_id=ev.source_alert_id,
+                timestamp=ev.timestamp,
+                type=ev.type,
+                host_id=ev.host_id,
+                user_id=ev.user_id,
+                ip_address=ev.ip_address,
+                process_name=ev.process_name,
+                file_path=ev.file_path,
+                hash=ev.hash,
+                data=ev.data or {},
+            )
+        )
+
+    return InvestigationTimelineReadResponse(
+        timeline_id=str(investigation_id),
+        created_at=story.created_at,
+        entry_count=len(entries),
+        entries=entries,
+    )

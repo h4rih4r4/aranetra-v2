@@ -400,7 +400,7 @@ class TestMitreMapperIntegration:
 
         from app.engine.investigation.timeline.persister import EvidencePersister
         from app.models.attack_story import AttackStory, StoryEvidence, StoryStatus
-        from app.schemas.correlation import EvidenceCluster
+        from app.schemas.correlation import CorrelationType, EvidenceCluster, EvidenceItem
 
         now = datetime.now(timezone.utc)
         alert_id = uuid.uuid4()
@@ -422,9 +422,9 @@ class TestMitreMapperIntegration:
         # Persist evidence via EvidencePersister
         clusters = [
             EvidenceCluster.create(
-                correlation_type="HOST",
-                correlation_key="host-1",
-                evidence_items=[ev_dict],
+                CorrelationType.HOST,
+                "host-1",
+                [EvidenceItem(**ev_dict)],
             )
             for ev_dict in evidence_dicts
         ]
