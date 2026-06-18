@@ -12,6 +12,7 @@ from app.api.services.investigation_service import (
     get_investigation_mitre_by_id,
     get_investigation_evidence_by_id,
     get_investigation_timeline_by_id,
+    get_investigations_list,
 )
 from app.api.schemas import (
     InvestigationCreateResponse,
@@ -20,6 +21,7 @@ from app.api.schemas import (
     InvestigationMitreResponse,
     EvidenceResponse,
     InvestigationTimelineReadResponse,
+    InvestigationListResponse,
 )
 
 
@@ -55,6 +57,19 @@ def create_investigation_endpoint(
 ):
     investigation_id = create_investigation(raw_alert, db_session)
     return {"investigation_id": investigation_id}
+
+
+@router.get(
+    "/",
+    response_model=list[InvestigationListResponse],
+)
+def list_investigations_endpoint(
+    limit: int = 50,
+    db_session: Session = Depends(get_db),
+    api_key: str = Depends(get_api_key),
+):
+    investigations = get_investigations_list(db_session, limit)
+    return investigations
 
 
 @router.get(

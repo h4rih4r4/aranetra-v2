@@ -616,3 +616,69 @@ def test_get_timeline_ordering():
     assert result.entries[0].type == "process"
     assert result.entries[1].type == "network"
     assert not hasattr(result.entries[0], "cluster_ids")
+
+
+def test_successful_get_investigations_list():
+    from unittest.mock import MagicMock
+    from sqlalchemy.orm import Session
+    from datetime import datetime, timezone
+    
+    mock_db = MagicMock(spec=Session)
+
+    investigation_id = uuid.uuid4()
+    mock_story = MagicMock()
+    mock_story.id = investigation_id
+    mock_story.title = "Test Story"
+    mock_story.severity = "high"
+    mock_story.confidence = 0.85
+    mock_story.status = "open"
+    mock_story.created_at = datetime.now(timezone.utc)
+    
+    # query().order_by().limit().all()
+    mock_query = MagicMock()
+    mock_query.order_by.return_value.limit.return_value.all.return_value = [mock_story]
+    mock_db.query.return_value = mock_query
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+
+    response = client.get("/investigations/", headers={"X-API-Key": "SECRET_API_KEY"})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert isinstance(data, list)
+    assert len(data) == 1
+    assert data[0]["id"] == str(investigation_id)
+    assert data[0]["title"] == "Test Story"
+    assert data[0]["severity"] == "high"
+    assert data[0]["confidence"] == 0.85
+    assert data[0]["status"] == "open"
+    
+    app.dependency_overrides.clear()
+
+
+def test_get_investigations_list_unauthorized():
+    response = client.get("/investigations/")
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Could not validate API key"}
+
+
+def test_get_investigations_list_limit_bounds():
+    from app.api.services.investigation_service import get_investigations_list
+    from unittest.mock import MagicMock
+    from sqlalchemy.orm import Session
+    
+    mock_db = MagicMock(spec=Session)
+    mock_query = MagicMock()
+    mock_db.query.return_value = mock_query
+    
+    # Test default
+    get_investigations_list(mock_db)
+    mock_query.order_by.return_value.limit.assert_called_with(50)
+    
+    # Test max bound
+    get_investigations_list(mock_db, limit=500)
+    mock_query.order_by.return_value.limit.assert_called_with(100)
+    
+    # Test min bound
+    get_investigations_list(mock_db, limit=-10)
+    mock_query.order_by.return_value.limit.assert_called_with(1)

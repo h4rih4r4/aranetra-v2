@@ -23,6 +23,17 @@ class InvestigationCreateResponse(BaseModel):
     investigation_id: UUID = Field(..., description="The unique identifier of the investigation.")
 
 
+class InvestigationListResponse(BaseModel):
+    id: UUID = Field(..., description="The unique identifier of the investigation.")
+    title: str = Field(..., description="Title of the investigation.")
+    severity: str = Field(..., description="Severity level of the investigation.")
+    confidence: float = Field(..., description="Confidence score (0.0 to 1.0).")
+    status: str = Field(..., description="Current status of the investigation.")
+    created_at: datetime | None = Field(None, description="Timestamp when the story was created.")
+
+    model_config = {"from_attributes": True}
+
+
 class InvestigationSummaryResponse(BaseModel):
     id: UUID = Field(..., description="The unique identifier of the investigation.")
     title: str = Field(..., description="Title of the investigation.")

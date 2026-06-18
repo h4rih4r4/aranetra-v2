@@ -81,6 +81,23 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
         raise
 
 
+def get_investigations_list(db_session: Session, limit: int = 50) -> list[AttackStory]:
+    limit = min(max(limit, 1), 100)
+    return (
+        db_session.query(
+            AttackStory.id,
+            AttackStory.title,
+            AttackStory.severity,
+            AttackStory.confidence,
+            AttackStory.status,
+            AttackStory.created_at,
+        )
+        .order_by(AttackStory.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+
 def get_investigation_by_id(investigation_id: UUID, db_session: Session) -> AttackStory:
     story = db_session.query(AttackStory).filter(AttackStory.id == investigation_id).first()
     if not story:

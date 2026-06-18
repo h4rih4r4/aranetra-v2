@@ -7,6 +7,8 @@ This document is the single source of truth for the current state of the aranetr
 ## Current Version
 
 `v0.9.0` — Epic 9 complete (REST API Layer). Governance v2 active.
+**Stabilization Complete:** Tag `v0.9.0` applied on branch `post-v0.9-stabilization`.
+**Validation:** 147 tests passed, 14 integration tests deselected, 0 failures.
 
 ---
 

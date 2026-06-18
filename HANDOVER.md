@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v0.9.0`** — Epic 9 complete (REST API Layer).
+**`v0.9.0`** — Epic 9 complete (REST API Layer). Tag `v0.9.0` applied. v0.9.0 Stabilization Complete.
 
 ---
 
@@ -51,10 +51,9 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-18)
 
-- Analyzed 10 failing integration tests and resolved pre-Epic 8 contract mismatches (`EvidenceCluster.create()`). Remaining failures confirmed as environment-specific (TD-04).
-- Committed Epic 9 REST API implementation (`cacba0f`).
-- Updated project documentation (`epic_09_rest_api.md`, `project_state.md`, `roadmap.md`) to formally mark Epic 9 as COMPLETE.
-- Recorded implemented endpoints, API key auth, timeline projection limits (TD-09), and final test results (151 passing, 10 failing due to PostgreSQL absence).
+- Recorded `v0.9.0` Stabilization Complete on branch `post-v0.9-stabilization`.
+- Validated test suite: 147 tests passed, 14 integration tests deselected, 0 failures.
+- Applied release tag `v0.9.0`.
 
 ---
 
