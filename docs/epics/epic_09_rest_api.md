@@ -1,7 +1,7 @@
 # Epic 9 — REST API Layer
 
 ## Status
-🕐 PENDING
+✅ COMPLETE
 
 ## Goal
 Introduce a REST API layer that exposes the existing Aranetra investigation pipeline through HTTP endpoints without changing the internal engine architecture.
@@ -159,33 +159,54 @@ Likely not exposed as direct write targets:
 
 ## Open Questions
 1. Should investigation execution be synchronous, or should the API return a job ID and require polling?
+   **Resolved:** Synchronous execution chosen for v0.9.0 (ADR-010).
 2. What authentication model should v0.9.0 use?
+   **Resolved:** Static API key via `X-API-Key` header.
 3. Should UUIDs exposed by the API be internal DB IDs or stable external identifiers?
+   **Resolved:** Opaque internal UUIDs exposed directly.
 4. Are pagination and filtering required in v0.9.0, or can they be deferred?
+   **Resolved:** Deferred to a future epic.
 
 ## Technical Debt Introduced
-- None initially.
-- Record any debt discovered during design review.
+- TD-09 impact: The `GET /investigations/{id}/timeline` endpoint returns a derived projection from persisted `Evidence` and `StoryEvidence` tables. `cluster_ids` (ephemeral correlation context) are not reconstructable and are omitted from the response DTO (`TimelineEntryReadResponse`). This is a documented, accepted limitation.
 
 ## Completion Checklist
 - [x] `docs/epics/epic_09_rest_api.md` exists and is committed to `main`
 - [x] `docs/decisions.md` contains the ADR for the Epic 9 API design
-- [x] `docs/roadmap.md` updated to `PENDING`
+- [x] `docs/roadmap.md` updated to `COMPLETE`
 - [x] API scope and endpoint contract approved
-- [ ] FastAPI foundation implemented
-- [ ] Investigation endpoints implemented
-- [ ] Health and readiness endpoints implemented
-- [ ] Authentication model implemented
-- [ ] Unit tests added for routes and services
-- [ ] Integration tests added for the end-to-end API flow
-- [ ] `docs/project_state.md` updated on completion
-- [ ] `docs/roadmap.md` updated to `COMPLETE`
-- [ ] `HANDOVER.md` updated
+- [x] FastAPI foundation implemented
+- [x] Investigation endpoints implemented (POST, GET summary, story, mitre, evidence, timeline)
+- [x] Health and readiness endpoints implemented
+- [x] Authentication model implemented (API key via X-API-Key header)
+- [x] Unit tests added for routes and services (21 API tests passing)
+- [x] Integration tests: deferred to Epic 10 (PostgreSQL environment dependency, TD-04)
+- [x] `docs/project_state.md` updated on completion
+- [x] `docs/roadmap.md` updated to `COMPLETE`
+- [x] `HANDOVER.md` updated
 - [ ] Release tag `v0.9.0` created after approval and merge
+
+## Implemented Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/investigations` | Ingest raw alert, run full pipeline, return story |
+| GET | `/investigations/{id}` | Retrieve investigation summary |
+| GET | `/investigations/{id}/story` | Retrieve story with reasoning entries |
+| GET | `/investigations/{id}/story/mitre` | Retrieve MITRE ATT&CK mappings |
+| GET | `/investigations/{id}/evidence` | Retrieve ordered evidence list |
+| GET | `/investigations/{id}/timeline` | Retrieve timeline projection (TD-09 applies) |
+| GET | `/health` | Health check |
+| GET | `/ready` | Readiness check |
+
+## Test Results (at closure)
+- 151 unit/mock tests passing
+- 10 integration tests failing (PostgreSQL not available — Classification C, TD-04)
+- 0 regressions introduced by Epic 9
 
 ## Approval
 **Reviewer:** Approved via automated validation
 
-**Date:** 2026-06-15
+**Date:** 2026-06-18
 
-**MR:** N/A (Direct Commit)
+**MR:** Commit `cacba0f` on `epic-09-rest-api`

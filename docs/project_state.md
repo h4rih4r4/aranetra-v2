@@ -6,7 +6,7 @@ This document is the single source of truth for the current state of the aranetr
 
 ## Current Version
 
-`v0.8.0` — Epic 8 complete (EvidenceItem Schema Enforcement). Governance v2 active.
+`v0.9.0` — Epic 9 complete (REST API Layer). Governance v2 active.
 
 ---
 
@@ -138,7 +138,34 @@ Delivered:
 
 ---
 
+### Epic 9 — REST API Layer
+**Status:** COMPLETE  
+**Version:** `v0.9.0`  
+**Epic Document:** `docs/epics/epic_09_rest_api.md`
 
+Delivered:
+- FastAPI application with router-based endpoint structure.
+- `POST /investigations` — raw alert ingestion, full pipeline execution (extract → correlate → timeline → narrative → MITRE), returns persisted `AttackStory`.
+- `GET /investigations/{id}` — investigation summary retrieval.
+- `GET /investigations/{id}/story` — story with eager-loaded `StoryReasoning` entries.
+- `GET /investigations/{id}/story/mitre` — MITRE ATT&CK mappings for a story.
+- `GET /investigations/{id}/evidence` — ordered evidence list via `StoryEvidence` join.
+- `GET /investigations/{id}/timeline` — derived timeline projection from persisted `Evidence` and `StoryEvidence` tables, ordered by `sequence_order`. Uses dedicated `TimelineEntryReadResponse` and `InvestigationTimelineReadResponse` DTOs that omit ephemeral `cluster_ids` (TD-09).
+- `GET /health` and `GET /ready` operational endpoints.
+- API key authentication via `X-API-Key` header on all non-health endpoints.
+- Service-layer orchestration without engine contract changes.
+- 21 unit/mock tests covering all endpoints (success, unauthorized, not found, ordering).
+- No new DB tables. No migrations. No schema changes outside API DTOs.
+
+---
+
+## Active Work
+
+No active implementation work. Next milestone: Epic 10 (Production Hardening).
+
+---
+
+## Open Technical Debt (Abridged)
 
 | ID | Severity | Description | Location |
 |----|----------|-------------|----------|
@@ -176,13 +203,6 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 
 ---
 
-## Active Work
-
-None currently.
-
-
----
-
 ## Next Milestone
 
-`v0.9.0` — Epic 9: REST API Layer.
+`v1.0.0` — Epic 10: Production Hardening (CI/CD, Docker, integration test environment, secrets management).

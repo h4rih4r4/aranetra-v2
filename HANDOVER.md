@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v0.8.0`** — Epic 8 complete (EvidenceItem Schema Enforcement).
+**`v0.9.0`** — Epic 9 complete (REST API Layer).
 
 ---
 
@@ -44,27 +44,30 @@ Raw Alert
 | 6 | MITRE ATT&CK Mapping | ✅ COMPLETE |
 | 7 | Auth and DNS Extractor Coverage | ✅ COMPLETE |
 | 8 | EvidenceItem Schema Enforcement | ✅ COMPLETE |
-| 9 | REST API Layer | 🕐 PENDING |
+| 9 | REST API Layer | ✅ COMPLETE |
 | 10 | Production Hardening | 📄 NEEDS EPIC DOC |
 
 ---
 
-## What Was Done In The Last Session (2026-06-15)
+## What Was Done In The Last Session (2026-06-18)
 
-1. Reviewed and approved Epic 9 design and ADR-010.
-2. Applied contract corrections to Epic 9: source_alert_id is server-generated, client-supplied provenance rejected, timeline is a derived projection.
-3. Updated Epic 9 status to PENDING.
-4. Synchronized Epic 9 and ADR-010 to resolve drift.
+- Analyzed 10 failing integration tests and resolved pre-Epic 8 contract mismatches (`EvidenceCluster.create()`). Remaining failures confirmed as environment-specific (TD-04).
+- Committed Epic 9 REST API implementation (`cacba0f`).
+- Updated project documentation (`epic_09_rest_api.md`, `project_state.md`, `roadmap.md`) to formally mark Epic 9 as COMPLETE.
+- Recorded implemented endpoints, API key auth, timeline projection limits (TD-09), and final test results (151 passing, 10 failing due to PostgreSQL absence).
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 9: REST API Layer
+### Priority 1 — Epic 10: Production Hardening
 
-Epic 9 design and ADR-010 are approved. Next step: Begin implementation of Epic 9 (Phase A).
+Epic 9 is complete. The next major milestone is Epic 10.
+- Create `docs/epics/epic_10_production_hardening.md` (Rule 0).
+- Address CI/CD, Docker Compose, secrets management, and a robust integration test environment to finally resolve TD-04.
 
 ### Priority 2 — Resolve TD-14
+
 
 Standardize `RegistryExtractor` fields to resolve TD-14 schema drift (can be done as a bug fix without a new epic).
 
@@ -157,4 +160,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-14 by Antigravity*
+*Last updated: 2026-06-17 by Claude*

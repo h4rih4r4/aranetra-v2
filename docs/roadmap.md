@@ -72,8 +72,8 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 6 — MITRE ATT&CK Mapping
-**Status:** � DESIGN REVIEW  
-**Version:** `v0.6.0` (target)  
+**Status:** ✅ COMPLETE  
+**Version:** `v0.6.0`  
 **Epic Document:** `docs/epics/epic_06_mitre_mapping.md`  
 **Summary:** Map `AttackStory` evidence to MITRE ATT&CK techniques. Populate `StoryMitreMapping` with `technique_id`, `confidence`, and `evidence_ids` provenance arrays.
 
@@ -96,10 +96,10 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 9 — REST API Layer
-**Status:** 🕐 PENDING  
-**Version:** `v0.9.0` (target)  
+**Status:** ✅ COMPLETE  
+**Version:** `v0.9.0`  
 **Epic Document:** `docs/epics/epic_09_rest_api.md`  
-**Summary:** Expose investigation pipeline via a FastAPI REST API. Endpoints for alert ingestion, evidence query, cluster retrieval, and story management. (Design and ADR-010 approved).
+**Summary:** Exposed investigation pipeline via FastAPI REST API. Eight endpoints for alert ingestion, investigation retrieval, story/evidence/timeline/MITRE queries, and operational health checks. API key authentication. Dedicated timeline projection DTOs (TD-09). 21 unit tests. No engine contract changes.
 
 ---
 
