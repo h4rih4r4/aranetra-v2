@@ -4,7 +4,7 @@
 **Status:** PROPOSED  
 **Epic:** Epic 10 — Multi-Alert Investigation Correlation  
 **Supersedes:** N/A  
-**Related ADRs:** ADR-003 (Correlation Engine Design), ADR-010 (REST API Layer), ADR-011 (Asynchronous Pipeline Architecture)
+**Related ADRs:** ADR-003 (Correlation Engine Design), ADR-010 (REST API Layer), ADR-011 (Asynchronous Pipeline Architecture), ADR-013 (Versioned Narratives and Investigation History), ADR-014 (Investigation Lifecycle and State Management)
 
 ---
 
@@ -99,6 +99,47 @@ A new `AttackStory` is created in `active` state when:
 1. No candidate investigations survive Stage 2 Hard Match evaluation.
 2. All candidates are in terminal states.
 3. The correlation window has been exceeded for all candidates.
+
+---
+
+## Ownership Assignment Audit Record
+
+### Purpose
+
+Every ownership decision — evidence appended to an existing investigation or a new investigation created — MUST produce an append-only audit record. This record is the definitive provenance artifact for why a given evidence item was assigned to a specific `AttackStory`. ADR-013 requires `evidence_appended` narrative revisions to reference this record.
+
+### Required Fields
+
+Every `InvestigationOwnershipAssignment` audit row MUST contain:
+
+| Field | Description |
+|---|---|
+| `assignment_id` | UUID primary key |
+| `evidence_id` | UUID FK to the evidence item being assigned |
+| `story_id` | UUID FK to the winning `AttackStory`, or `NULL` when a new investigation is created |
+| `assignment_outcome` | Enum: `appended`, `new_investigation` |
+| `assigned_at` | UTC timestamp |
+| `actor_type` | Always `system` for Epic 10 worker assignments |
+| `candidate_story_ids` | Array of investigation UUIDs evaluated in Stage 1 |
+| `hard_match_rules_fired` | Array of rule identifiers (e.g., `HM-01`, `HM-02`, `HM-03`) for the winning candidate; empty when `assignment_outcome = new_investigation` |
+| `winning_score` | Integer score of the winning candidate; `0` when no candidate won |
+| `correlation_window_seconds` | Configured window value applied at assignment time |
+| `rejection_reason` | Nullable; populated when `assignment_outcome = new_investigation` (e.g., `no_hard_match`, `all_candidates_terminal`, `window_exceeded`) |
+
+When `assignment_outcome = new_investigation`, the row MUST be written in the same transaction as creation of the new `AttackStory`.
+
+When `assignment_outcome = appended`, the row MUST be written in the same transaction as the `StoryEvidence` join insert.
+
+### Immutability Requirements
+
+The `InvestigationOwnershipAssignment` table is **append-only**. No row MAY be modified or deleted after creation. This table is the ownership counterpart to ADR-014's `InvestigationStateTransition` log.
+
+### Audit Requirements
+
+- Exactly one `InvestigationOwnershipAssignment` row MUST be created per evidence item processed by the ownership algorithm.
+- The row MUST be sufficient to reconstruct Stages 1–6: which candidates were considered, which Hard Match rules fired, the winning score, and the final outcome.
+- ADR-013 `evidence_appended` narrative revisions MUST reference the corresponding `assignment_id`.
+- Ownership assignment queries MUST be supported by `evidence_id`, `story_id`, and `assigned_at` range.
 
 ---
 
