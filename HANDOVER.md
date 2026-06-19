@@ -51,19 +51,20 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-18)
 
-- Recorded `v0.9.0` Stabilization Complete on branch `post-v0.9-stabilization`.
-- Validated test suite: 147 tests passed, 14 integration tests deselected, 0 failures.
-- Applied release tag `v0.9.0`.
+- Authored **ADR-013 — Versioned Narratives and Investigation History** (`docs/adrs/ADR-013-versioned-narratives.md`, PROPOSED).
+- Applied Epic 10 governance Priority 1 patches: ADR-012 ownership audit record, ADR-013/014 consistency fixes, Epic 10 lifecycle/ownership/narrative/checklist alignment with ADR-012/013/014.
+- Prior session: `v0.9.0` stabilization complete; 147 tests passed; tag `v0.9.0` applied.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 10: Production Hardening
+### Priority 1 — Epic 10: Multi-Alert Investigation Correlation
 
-Epic 9 is complete. The next major milestone is Epic 10.
-- Create `docs/epics/epic_10_production_hardening.md` (Rule 0).
-- Address CI/CD, Docker Compose, secrets management, and a robust integration test environment to finally resolve TD-04.
+Epic 9 is complete. Epic 10 design ADRs in progress:
+- ADR-011 (async pipeline), ADR-012 (ownership), ADR-013 (versioned narratives), ADR-014 (lifecycle) — all PROPOSED in `docs/adrs/`.
+- Accept ADRs 011–014 into `docs/decisions.md` (governance Rule 3).
+- Reconcile `docs/epics/epic_10_multi_alert_correlation.md` lifecycle section with ADR-014 seven-state model.
 
 ### Priority 2 — Resolve TD-14
 
@@ -159,4 +160,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-17 by Claude*
+*Last updated: 2026-06-18*
