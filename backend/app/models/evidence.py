@@ -14,6 +14,10 @@ class EvidenceType(str, Enum):
     registry = 'registry'
     dns = 'dns'
 
+class CorrelationStatus(str, Enum):
+    pending = 'pending'
+    correlated = 'correlated'
+    failed = 'failed'
 
 class Evidence(Base):
     """Structured, decomposed artifact from a raw alert."""
@@ -36,3 +40,12 @@ class Evidence(Base):
     data = Column(JSONB, nullable=False, default=dict)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    correlation_status = Column(
+        ENUM(
+            CorrelationStatus,
+            name='correlation_status_enum',
+            create_type=False
+        ),
+        nullable=False,
+        default=CorrelationStatus.pending
+   )

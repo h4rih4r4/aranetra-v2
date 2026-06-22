@@ -1,6 +1,6 @@
 import uuid
 from enum import Enum
-from sqlalchemy import Column, String, Float, Text, DateTime, ForeignKey, Integer, ARRAY
+from sqlalchemy import Column, String, Float, Text, DateTime, ForeignKey, Integer, ARRAY, Boolean 
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 from sqlalchemy.dialects.postgresql import ENUM
@@ -26,6 +26,15 @@ class IncidentSeverity(str, Enum):
     low = 'low'
     informational = 'informational'
 
+class InvestigationState(str, Enum):
+    active = 'active'
+    investigating = 'investigating'
+    mitigated = 'mitigated'
+    false_positive = 'false_positive'
+    closed = 'closed'
+    archived = 'archived'
+    merged = 'merged'
+
 class AttackStory(Base):
     """The primary analyst-facing investigation object."""
     __tablename__ = 'attack_stories'
@@ -40,6 +49,32 @@ class AttackStory(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    investigation_state = Column(
+        ENUM(
+            InvestigationState,
+            name='investigation_state_enum',
+            create_type=False
+        ),
+        nullable=False,
+        default=InvestigationState.active
+    )
+
+    needs_revision = Column(
+        Boolean,
+        nullable=False,
+        default=False
+    )
+
+    claimed_by = Column(
+        String(255),
+        nullable=True
+    )
+
+    closed_at = Column(
+        DateTime(timezone=True),
+        nullable=True
+    )
     
     # Relationships
     evidence_mappings = relationship("StoryEvidence", back_populates="story", cascade="all, delete-orphan")
