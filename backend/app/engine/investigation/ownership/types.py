@@ -3,7 +3,7 @@ from typing import List
 from uuid import UUID
 
 from app.models.attack_story import AttackStory
-from app.models.evidence import Evidence
+from app.schemas.correlation import EvidenceCluster
 
 
 @dataclass(slots=True)
@@ -15,7 +15,7 @@ class CandidateStory:
 
 @dataclass(slots=True)
 class OwnershipDecision:
-    evidence: Evidence
+    cluster: EvidenceCluster
 
     candidate_story_ids: List[UUID]
 
