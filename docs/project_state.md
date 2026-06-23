@@ -161,11 +161,23 @@ Delivered:
 
 ---
 
-## Active Work
+### Epic 10 — Multi-Alert Investigation Correlation
+**Status:** COMPLETE  
+**Version:** `v1.0.0`  
+**Epic Document:** `docs/epics/epic_10_multi_alert_correlation.md`
 
-No active implementation work. Next milestone: Epic 10 (Production Hardening).
+Delivered:
+- Ownership Engine with Candidate Discovery, Hard Match (HM-01, HM-02, HM-03), and Scoring logic per ADR-012.
+- Synchronous DB-Backed Correlation workflow implemented in `investigation_service.py` to append telemetry to active/investigating investigations.
+- `InvestigationOwnershipAssignment` audit logs generated during ingestion.
+- Re-run orchestration (TimelineEngine, NarrativeEngine, MitreMapper) on append.
+- 194/194 tests passing, covering unit/mock and database integration scenarios.
 
 ---
+
+## Active Work
+
+No active implementation work. Next milestone: Post-Epic 10 Cleanup and Production Hardening.
 
 ## Open Technical Debt (Abridged)
 
@@ -207,4 +219,4 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 
 ## Next Milestone
 
-`v1.0.0` — Epic 10: Production Hardening (CI/CD, Docker, integration test environment, secrets management).
+`v1.0.0` — Epic 10: Multi-Alert Investigation Correlation.

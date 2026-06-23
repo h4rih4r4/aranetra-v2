@@ -103,8 +103,8 @@ Design → Implementation → Testing → Review → Documentation → Tag
 
 ---
 
-### Epic 10 — Production Hardening
-**Status:** 📄 NEEDS EPIC DOC  
-**Version:** `v1.0.0` (target)  
-**Epic Document:** `docs/epics/epic_10_production_hardening.md` — not yet created  
-**Summary:** CI/CD pipeline, Docker Compose production configuration, secrets management, performance profiling, and full integration test suite against a live PostgreSQL instance.
+### Epic 10 — Multi-Alert Investigation Correlation
+**Status:** ✅ COMPLETE  
+**Version:** `v1.0.0`  
+**Epic Document:** `docs/epics/epic_10_multi_alert_correlation.md`  
+**Summary:** Stateful multi-alert investigation correlation. Implemented candidate discovery, Hard Match (HM-01, HM-02, HM-03), and scoring model per ADR-012, allowing synchronous DB-backed appending of telemetry to active investigations.

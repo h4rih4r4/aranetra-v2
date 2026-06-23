@@ -1,7 +1,7 @@
 # ADR-012 — Investigation Ownership Model
 
 **Date:** 2026-06-18  
-**Status:** PROPOSED  
+**Status:** ACCEPTED  
 **Epic:** Epic 10 — Multi-Alert Investigation Correlation  
 **Supersedes:** N/A  
 **Related ADRs:** ADR-003 (Correlation Engine Design), ADR-010 (REST API Layer), ADR-011 (Asynchronous Pipeline Architecture), ADR-013 (Versioned Narratives and Investigation History), ADR-014 (Investigation Lifecycle and State Management)

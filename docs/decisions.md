@@ -310,8 +310,50 @@ Implement a FastAPI-based REST API layer as a thin orchestration boundary over t
 - **Negative:** Pagination and search are deferred, which limits collection-style querying in v0.9.0.
 
 ### Alternatives Rejected
-- **Alert-reference-only ingestion:** Rejected because Epic 9 should not depend on a separate alert retrieval surface that does not yet exist.
-- **Async-first architecture:** Rejected because it adds jobs, polling, retries, and persistence complexity beyond the scope of v0.9.0.
-- **JWT/OAuth2-first authentication:** Rejected because it requires identity-provider integration and adds unnecessary platform overhead for the initial release.
-- **Public identifier abstraction layer:** Rejected because existing UUIDs are sufficient as opaque identifiers for v0.9.0 and introducing a second ID system adds avoidable complexity.
-- **Pagination/filtering in v0.9.0:** Rejected because there is no collection-heavy API surface yet, so the added implementation cost does not justify the benefit.
+- Alert-reference-only ingestion: Rejected because Epic 9 should not depend on a separate alert retrieval surface that does not yet exist.
+- Async-first architecture: Rejected because it adds jobs, polling, retries, and persistence complexity beyond the scope of v0.9.0.
+- JWT/OAuth2-first authentication: Rejected because it requires identity-provider integration and adds unnecessary platform overhead for the initial release.
+- Public identifier abstraction layer: Rejected because existing UUIDs are sufficient as opaque identifiers for v0.9.0 and introducing a second ID system adds avoidable complexity.
+- Pagination/filtering in v0.9.0: Rejected because there is no collection-heavy API surface yet, so the added implementation cost does not justify the benefit.
+
+---
+
+## ADR-011 — Asynchronous Investigation Pipeline
+
+**Date:** 2026-06-19  
+**Status:** PROPOSED
+
+### Context
+Aranetra v0.9.x processes security alerts synchronously within the REST API request lifecycle. This creates temporal context challenges, high latencies due to expensive LLM narrative generation, concurrency race conditions, and availability limitations on ingestion.
+
+### Decision
+Decouple alert ingestion from investigation processing. 
+1. The `POST /investigations` API endpoint performs ingestion and validation only, returning `202 Accepted` and placing the extracted evidence into a pending queue.
+2. Background workers periodically consume pending evidence, evaluate ownership, and execute the investigation pipeline asynchronously.
+
+### Consequences
+- **Positive:** API resilience is improved, batch efficiency reduces LLM token costs, and exclusive locks on UUIDs prevent concurrent race conditions.
+- **Negative:** Increased operational complexity and a brief processing delay (seconds to minutes) before UI narratives update.
+
+---
+
+## ADR-012 — Investigation Ownership Model
+
+**Date:** 2026-06-18  
+**Status:** ACCEPTED
+
+### Context
+When a stateful background worker batches pending evidence from multiple alerts, it must assign new evidence to the correct active investigation. Unstructured assignment can cause investigation hijacking, story explosion, non-determinism, or untraceable silent merges.
+
+### Decision
+Adopt **Model B: Hard Match + Scoring** for investigation ownership.
+New evidence is eligible to be appended to an active investigation only when it satisfies at least one **Hard Match condition**:
+- **HM-01 (IOC Match):** Shared exact file hash or IP address.
+- **HM-02 (Attack Chain Match):** Next sequential stage of a JSON chain rule on the same host.
+- **HM-03 (Direct Process Lineage):** Parent-child process linkage.
+
+When multiple candidates qualify, they are scored based on forensic weight (HM-03/+50, HM-01:hash/+50, HM-01:ip/+40, HM-02/+30) and dimensional context (Same User/+10, Same Host/+10). Ties are resolved deterministically by `updated_at` (desc) and UUID (lexicographical asc). Every assignment must create an append-only `InvestigationOwnershipAssignment` audit record.
+
+### Consequences
+- **Positive:** Eliminates investigation hijacking, limits story explosion, ensures fully deterministic tie-breaking, and creates a complete audit trail.
+- **Negative:** Sub-second collisions resolve to arbitrary but deterministic UUID assignments, and candidate discovery depends on database index performance for matching fields.

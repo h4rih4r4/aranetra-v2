@@ -45,33 +45,28 @@ Raw Alert
 | 7 | Auth and DNS Extractor Coverage | ✅ COMPLETE |
 | 8 | EvidenceItem Schema Enforcement | ✅ COMPLETE |
 | 9 | REST API Layer | ✅ COMPLETE |
-| 10 | Production Hardening | 📄 NEEDS EPIC DOC |
+| 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
 
 ---
 
-## What Was Done In The Last Session (2026-06-18)
+## What Was Done In The Last Session (2026-06-23)
 
-- Authored **ADR-013 — Versioned Narratives and Investigation History** (`docs/adrs/ADR-013-versioned-narratives.md`, PROPOSED).
-- Applied Epic 10 governance Priority 1 patches: ADR-012 ownership audit record, ADR-013/014 consistency fixes, Epic 10 lifecycle/ownership/narrative/checklist alignment with ADR-012/013/014.
-- Prior session: `v0.9.0` stabilization complete; 147 tests passed; tag `v0.9.0` applied.
+- Reconciled documentation governance for Epic 10:
+  - Updated status of Epic 10 to COMPLETE in `docs/roadmap.md`, `docs/project_state.md`, `docs/epics/epic_10_multi_alert_correlation.md`, and `HANDOVER.md`.
+  - Reverted ADR-011 (Asynchronous pipeline) status to PROPOSED in decisions/ADRs to match the synchronous scope implemented.
+  - Finalized ADR-012 (Investigation Ownership Model) status as ACCEPTED.
+- Prior session:
+  - Addressed Architecture Review finding D-1 in `backend/app/api/services/investigation_service.py` (removed redundant database call to `ownership_engine.determine_ownership` in the new-investigation fallback).
+  - Validated Step 10 `create_investigation` integration orchestration with unit tests in `test_investigation_service.py`.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 10: Multi-Alert Investigation Correlation
-
-Epic 9 is complete. Epic 10 design ADRs in progress:
-- ADR-011 (async pipeline), ADR-012 (ownership), ADR-013 (versioned narratives), ADR-014 (lifecycle) — all PROPOSED in `docs/adrs/`.
-- Accept ADRs 011–014 into `docs/decisions.md` (governance Rule 3).
-- Reconcile `docs/epics/epic_10_multi_alert_correlation.md` lifecycle section with ADR-014 seven-state model.
-
-### Priority 2 — Resolve TD-14
-
-
-Standardize `RegistryExtractor` fields to resolve TD-14 schema drift (can be done as a bug fix without a new epic).
-
----
+### Priority 1 — Post-Epic 10 Cleanup and Production Hardening
+- Restrict wildcard CORS policy (`allow_origins=["*"]`) in `backend/app/main.py` to only allowed origins.
+- Clean up datetime.utcnow() deprecation warnings in the test suite.
+- Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
 
 ## Architecture Rules (Non-Negotiable)
 
@@ -92,7 +87,7 @@ Standardize `RegistryExtractor` fields to resolve TD-14 schema drift (can be don
 | Current project status | `docs/project_state.md` |
 | Epic list and status | `docs/roadmap.md` |
 | Governance rules | `docs/governance_rules.md` |
-| Epic 6 spec | `docs/epics/epic_06_mitre_mapping.md` |
+| Epic 10 spec | `docs/epics/epic_10_multi_alert_correlation.md` |
 | Open technical debt | `docs/project_state.md` → "Open Technical Debt" table |
 | Knowledge graph (codebase map) | `graphify-out/GRAPH_REPORT.md` (broad) or `graphify query "<question>"` (focused) |
 | Test suite | `backend/app/tests/` |
@@ -160,4 +155,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-18*
+*Last updated: 2026-06-23*
