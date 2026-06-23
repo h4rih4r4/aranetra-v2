@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.attack_story import AttackStory, StoryEvidence, StoryStatus
@@ -69,5 +70,37 @@ class StoryPersister:
 
         # Flush all related rows to the database within the current transaction
         session.flush()
+
+        return story
+
+    @staticmethod
+    def update_story(
+        story_id: UUID,
+        narrative_result: NarrativeResult,
+        db_session: Session,
+    ) -> AttackStory:
+        """Updates an existing AttackStory with a regenerated narrative and replaces its claims."""
+        story = db_session.get(AttackStory, story_id)
+        if not story:
+            raise ValueError(f"AttackStory with ID {story_id} not found.")
+
+        # Update core AttackStory attributes (including title)
+        story.title = narrative_result.title
+        story.narrative = narrative_result.narrative
+        story.severity = narrative_result.severity
+        story.confidence = narrative_result.confidence
+
+        # Recreate claims cleanly via the ORM relationship to maintain in-memory synchronization (C-1)
+        story.reasonings.clear()
+        for claim in narrative_result.claims:
+            story_reasoning = StoryReasoning(
+                claim=claim.claim,
+                confidence=claim.confidence,
+                supporting_evidence_ids=list(claim.supporting_evidence_ids),
+            )
+            story.reasonings.append(story_reasoning)
+
+        # Flush to DB within the current transaction
+        db_session.flush()
 
         return story

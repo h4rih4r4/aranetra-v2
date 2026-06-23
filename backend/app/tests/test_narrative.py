@@ -319,6 +319,107 @@ class TestStoryPersisterUnit:
             obj = call_args[0][0]
             assert type(obj).__name__ != "StoryMitreMapping"
 
+    def test_story_update_narrative_updates_title(self):
+        """Test StoryPersister.update_story updates the title of the AttackStory."""
+        story_id = uuid.uuid4()
+        session = MagicMock()
+
+        story = AttackStory(
+            id=story_id,
+            title="Old Title",
+            narrative="Old Narrative",
+            severity=IncidentSeverity.low,
+            confidence=0.5,
+            status=StoryStatus.draft,
+        )
+        session.get.return_value = story
+
+        new_result = _narrative_result(
+            title="New Title",
+            narrative="New Narrative",
+            severity=IncidentSeverity.critical,
+            confidence=0.95,
+            claims=[_claim(claim_str="New Claim", confidence=0.9)],
+        )
+
+        updated_story = self.persister.update_story(story_id, new_result, session)
+        assert updated_story.title == "New Title"
+        assert updated_story.narrative == "New Narrative"
+        assert updated_story.severity == IncidentSeverity.critical
+        assert updated_story.confidence == 0.95
+        session.flush.assert_called_once()
+
+    def test_update_story_relationship_synchronization(self):
+        """Test that update_story synchronizes AttackStory.reasonings correctly without ORM drift."""
+        story_id = uuid.uuid4()
+        session = MagicMock()
+
+        # 1. Create a story with existing claims
+        story = AttackStory(
+            id=story_id,
+            title="Old Title",
+            narrative="Old Narrative",
+            severity=IncidentSeverity.low,
+            confidence=0.5,
+            status=StoryStatus.draft,
+        )
+
+        # Manually populate the relationship list to simulate existing claims
+        old_claim_1 = StoryReasoning(claim="Old Claim 1", confidence=0.4, supporting_evidence_ids=[uuid.uuid4()])
+        old_claim_2 = StoryReasoning(claim="Old Claim 2", confidence=0.6, supporting_evidence_ids=[uuid.uuid4()])
+        story.reasonings.append(old_claim_1)
+        story.reasonings.append(old_claim_2)
+
+        # Verify in-memory state before update
+        assert len(story.reasonings) == 2
+        assert story.reasonings[0].claim == "Old Claim 1"
+        assert story.reasonings[1].claim == "Old Claim 2"
+
+        session.get.return_value = story
+
+        # 2. Define the new result with a single claim
+        new_result = _narrative_result(
+            title="New Title",
+            narrative="New Narrative",
+            severity=IncidentSeverity.high,
+            confidence=0.8,
+            claims=[_claim(claim_str="Synchronized New Claim", confidence=0.8)],
+        )
+
+        # 3. Perform the update
+        updated_story = self.persister.update_story(story_id, new_result, session)
+
+        # 4. Verify relationship collection immediately reflects only the new claims
+        assert len(updated_story.reasonings) == 1
+        assert updated_story.reasonings[0].claim == "Synchronized New Claim"
+        assert updated_story.reasonings[0].confidence == 0.8
+
+        # Verify old claims are completely gone
+        claims_in_memory = [r.claim for r in updated_story.reasonings]
+        assert "Old Claim 1" not in claims_in_memory
+        assert "Old Claim 2" not in claims_in_memory
+
+        # Verify no duplicates exist
+        assert len(set(claims_in_memory)) == len(claims_in_memory)
+        session.flush.assert_called_once()
+
+    def test_update_story_missing_story_raises(self):
+        """Test that update_story raises ValueError when the AttackStory cannot be found."""
+        story_id = uuid.uuid4()
+        session = MagicMock()
+        session.get.return_value = None
+
+        new_result = _narrative_result(
+            title="New Title",
+            narrative="New Narrative",
+            severity=IncidentSeverity.critical,
+            confidence=0.95,
+            claims=[_claim(claim_str="New Claim", confidence=0.9)],
+        )
+
+        with pytest.raises(ValueError, match=f"AttackStory with ID {story_id} not found."):
+            self.persister.update_story(story_id, new_result, session)
+
 
 # ---------------------------------------------------------------------------
 # NarrativeEngine — unit tests (mock dependencies)
@@ -384,6 +485,33 @@ class TestNarrativeEngineUnit:
         with pytest.raises(ValueError):
             self.engine.build(_timeline([]), MagicMock())
 
+    def test_regenerate_story(self):
+        """Test NarrativeEngine.regenerate_story orchestrates generation, validation, and update."""
+        story_id = uuid.uuid4()
+        timeline = _timeline([_timeline_entry()])
+        session = MagicMock()
+        result_mock = MagicMock()
+        story_mock = MagicMock()
+
+        self.mock_client.generate.return_value = result_mock
+        self.mock_persister.update_story.return_value = story_mock
+
+        manager = MagicMock()
+        manager.attach_mock(self.mock_client.generate, "generate")
+        manager.attach_mock(self.mock_validator.validate, "validate")
+        manager.attach_mock(self.mock_persister.update_story, "update_story")
+
+        res = self.engine.regenerate_story(story_id, timeline, session)
+
+        # Assertions
+        assert res is story_mock
+        expected_calls = [
+            call.generate(timeline),
+            call.validate(result_mock, timeline),
+            call.update_story(story_id, result_mock, session),
+        ]
+        assert manager.mock_calls == expected_calls
+
 
 # ---------------------------------------------------------------------------
 # Integration tests — PostgreSQL required
@@ -404,7 +532,7 @@ class TestNarrativeEngineIntegration:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        TEST_DATABASE_URL = "postgresql://localhost/test_db"
+        TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
         engine = create_engine(TEST_DATABASE_URL)
         SessionLocal = sessionmaker(bind=engine)
         session = SessionLocal()
@@ -416,8 +544,13 @@ class TestNarrativeEngineIntegration:
         """Insert a single evidence row and return a matching timeline."""
         from app.engine.investigation.timeline.persister import EvidencePersister
         from app.schemas.correlation import CorrelationType, EvidenceCluster, EvidenceItem
+        from app.models.stubs import Alert
 
         alert_id = uuid.uuid4()
+        alert = Alert(id=alert_id, raw_data={})
+        db_session.add(alert)
+        db_session.flush()
+
         ev_dict = {
             "source_alert_id": alert_id,
             "type": EvidenceType.process,
@@ -492,6 +625,7 @@ class TestNarrativeEngineIntegration:
         assert len(mitre_rows) == 0
 
     def test_rollback_on_validator_failure(self, db_session):
+        initial_stories = db_session.query(AttackStory).count()
         timeline = self._setup_evidence(db_session)
         engine = NarrativeEngine()
         engine._validator = MagicMock()
@@ -503,7 +637,7 @@ class TestNarrativeEngineIntegration:
         db_session.rollback()
 
         stories = db_session.query(AttackStory).count()
-        assert stories == 0
+        assert stories == initial_stories
 
     def test_full_rollback_single_transaction(self, db_session):
         """After BOTH evidence and story rows are flushed,
@@ -513,6 +647,11 @@ class TestNarrativeEngineIntegration:
         to completion (both flushes), then raises RuntimeError. This verifies
         the ADR-007 single-transaction atomicity guarantee.
         """
+        initial_stories = db_session.query(AttackStory).count()
+        initial_evidence = db_session.query(Evidence).count()
+        initial_story_evidence = db_session.query(StoryEvidence).count()
+        initial_story_reasoning = db_session.query(StoryReasoning).count()
+
         # Step 1: Set up evidence (FLUSH 1 by EvidencePersister)
         timeline = self._setup_evidence(db_session)
         evidence_id = timeline.entries[0].evidence_id
@@ -534,23 +673,24 @@ class TestNarrativeEngineIntegration:
             narr_engine.build(timeline, db_session)
 
         # Step 4: Prove story rows were flushed before the exception
-        assert db_session.query(AttackStory).count() == 1
-        assert db_session.query(StoryEvidence).count() >= 1
-        assert db_session.query(StoryReasoning).count() >= 1
+        assert db_session.query(AttackStory).count() == initial_stories + 1
+        assert db_session.query(StoryEvidence).count() >= initial_story_evidence + 1
+        assert db_session.query(StoryReasoning).count() >= initial_story_reasoning + 1
 
         # Step 5: Roll back — must remove BOTH evidence AND story rows atomically
         db_session.rollback()
 
         # Step 6: Assert all four row types are gone
         assert db_session.get(Evidence, evidence_id) is None
-        assert db_session.query(AttackStory).count() == 0
-        assert db_session.query(StoryEvidence).count() == 0
-        assert db_session.query(StoryReasoning).count() == 0
+        assert db_session.query(AttackStory).count() == initial_stories
+        assert db_session.query(StoryEvidence).count() == initial_story_evidence
+        assert db_session.query(StoryReasoning).count() == initial_story_reasoning
 
     def test_full_pipeline_extractor_to_story(self, db_session):
         from app.engine.investigation.extractor import EvidenceExtractorFactory
         from app.engine.investigation.correlator import CorrelationEngine
         from app.engine.investigation.timeline.engine import TimelineEngine
+        from app.models.stubs import Alert
 
         alert_id = uuid.uuid4()
         process_alert = {
@@ -566,6 +706,10 @@ class TestNarrativeEngineIntegration:
                 }
             },
         }
+
+        alert = Alert(id=alert_id, raw_data=process_alert)
+        db_session.add(alert)
+        db_session.flush()
 
         factory = EvidenceExtractorFactory()
         correlator = CorrelationEngine()

@@ -39,7 +39,7 @@ class TimelineAssembler:
                 from an evidence dict. EvidencePersister validates source_alert_id
                 before insert; this is a defensive secondary check.
         """
-        sorted_items = sorted(persisted, key=lambda p: p.original_dict["timestamp"])
+        sorted_items = sorted(persisted, key=lambda p: (p.original_dict["timestamp"], p.evidence_id))
 
         entries: List[TimelineEntrySchema] = []
         for position, item in enumerate(sorted_items, start=1):

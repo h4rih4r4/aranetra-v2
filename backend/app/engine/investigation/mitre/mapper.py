@@ -152,3 +152,58 @@ class MitreMapper:
         self._session.flush()
 
         return mappings
+
+    def refresh_mappings(
+        self,
+        story_id: UUID,
+        db_session: Session,
+    ) -> List[StoryMitreMapping]:
+        """Delete and recreate MITRE mappings for a story after evidence has been appended.
+
+        Intended for the Epic 10 APPENDED ownership path.  The caller has already
+        rebuilt StoryEvidence rows via TimelineEngine.rebuild_story_timeline().
+        This method re-evaluates all current StoryEvidence associations and
+        replaces every StoryMitreMapping row in-place.
+
+        Session contract (ADR-006):
+            Does NOT commit.  Flushes once after all new rows are added.
+            The caller owns the full transaction lifecycle.
+
+        Args:
+            story_id:   PK of the AttackStory whose mappings are to be refreshed.
+            db_session: Active SQLAlchemy Session.  Injected explicitly because
+                        MitreMapper may be constructed with a different session
+                        than the one carrying the current transaction.
+
+        Returns:
+            List of newly flushed StoryMitreMapping ORM instances.
+            Empty list when the story has no StoryEvidence rows.
+        """
+        # Step 1: Delete all existing mappings scoped strictly to this story.
+        db_session.query(StoryMitreMapping).filter(
+            StoryMitreMapping.story_id == story_id
+        ).delete(synchronize_session="fetch")
+
+        # Step 2: Load the real AttackStory so map_story() receives a correctly
+        # typed argument.  Eliminates the previous SimpleNamespace proxy and
+        # restores full type safety — if map_story() ever reads attributes
+        # beyond .id the real ORM object will supply them correctly.
+        story = db_session.get(AttackStory, story_id)
+        if story is None:
+            raise ValueError(
+                f"AttackStory {story_id} not found. "
+                "Cannot refresh MITRE mappings for a non-existent story."
+            )
+
+        # Step 3: Bind self._session to db_session for the duration of this
+        # call so map_story() issues all queries and inserts through the same
+        # transaction.  The finally block restores the original value
+        # unconditionally — both on success and on any exception.
+        original_session = self._session
+        self._session = db_session
+        try:
+            mappings = self.map_story(story)
+        finally:
+            self._session = original_session
+
+        return mappings

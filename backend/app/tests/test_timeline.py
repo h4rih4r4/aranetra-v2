@@ -17,7 +17,8 @@ import pytest
 from app.engine.investigation.timeline.assembler import TimelineAssembler
 from app.engine.investigation.timeline.engine import TimelineEngine
 from app.engine.investigation.timeline.persister import EvidencePersister
-from app.models.evidence import EvidenceType
+from app.models.evidence import Evidence, EvidenceType
+from app.models.attack_story import StoryEvidence
 from app.schemas.correlation import CorrelationType, EvidenceCluster
 from app.schemas.timeline import (
     InvestigationTimelineSchema,
@@ -346,6 +347,96 @@ class TestTimelineEngineUnit:
         with pytest.raises(RuntimeError, match="assembly failed"):
             self.engine.build([], MagicMock())
 
+    def test_timeline_reconstruction(self):
+        """Test rebuilding timeline for an existing story when new evidence is appended."""
+        engine = TimelineEngine()
+        
+        story_id = uuid.uuid4()
+        existing_evidence_id = uuid.uuid4()
+        new_evidence_id = uuid.uuid4()
+        
+        # Mock database session query results
+        db_session = MagicMock()
+        
+        # 1. Existing StoryEvidence row
+        story_ev = StoryEvidence(story_id=story_id, evidence_id=existing_evidence_id, sequence_order=1)
+        
+        # 2. Existing Evidence row
+        ev = Evidence(
+            id=existing_evidence_id,
+            source_alert_id=uuid.uuid4(),
+            type=EvidenceType.process,
+            timestamp=NOW - timedelta(minutes=5),
+            host_id="host-1",
+            user_id="user-1",
+            data={},
+        )
+        
+        # Mock SQLAlchemy query chain
+        query_mock_1 = MagicMock()
+        query_mock_1.filter.return_value.all.return_value = [story_ev]
+        
+        query_mock_2 = MagicMock()
+        query_mock_2.filter.return_value.all.return_value = [ev]
+        
+        def fake_query(model):
+            if model == StoryEvidence:
+                return query_mock_1
+            elif model == Evidence:
+                return query_mock_2
+            return MagicMock()
+            
+        db_session.query.side_effect = fake_query
+        
+        # 3. New PersistedEvidence item
+        new_pe = PersistedEvidence(
+            original_dict={
+                "source_alert_id": uuid.uuid4(),
+                "type": EvidenceType.network,
+                "timestamp": NOW,
+                "host_id": "host-1",
+                "user_id": "user-1",
+                "data": {},
+            },
+            evidence_id=new_evidence_id,
+            cluster_ids=["cluster-new"],
+        )
+        
+        # Execute reconstruction
+        timeline = engine.rebuild_story_timeline(
+            story_id=story_id,
+            new_persisted_evidence=[new_pe],
+            db_session=db_session,
+        )
+        
+        # Assertions
+        assert timeline.entry_count == 2
+        # Check chronological sorting
+        assert timeline.entries[0].evidence_id == existing_evidence_id
+        assert timeline.entries[1].evidence_id == new_evidence_id
+        assert timeline.entries[0].sequence_order == 1
+        assert timeline.entries[1].sequence_order == 2
+        
+        # Check database deletion and recreate mappings
+        db_session.query.assert_any_call(StoryEvidence)
+        db_session.query.assert_any_call(Evidence)
+        
+        # Verify specific attributes of the recreated StoryEvidence rows
+        added_calls = db_session.add.call_args_list
+        assert len(added_calls) == 2
+        
+        added_objs = [call_args[0][0] for call_args in added_calls]
+        assert all(isinstance(obj, StoryEvidence) for obj in added_objs)
+        assert all(obj.story_id == story_id for obj in added_objs)
+        
+        # Check that they are ordered chronologically
+        assert added_objs[0].evidence_id == existing_evidence_id
+        assert added_objs[0].sequence_order == 1
+        assert added_objs[1].evidence_id == new_evidence_id
+        assert added_objs[1].sequence_order == 2
+        
+        db_session.flush.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # Integration tests — PostgreSQL required
@@ -366,7 +457,7 @@ class TestTimelineEngineIntegration:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        TEST_DATABASE_URL = "postgresql://localhost/test_db"
+        TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
         engine = create_engine(TEST_DATABASE_URL)
         SessionLocal = sessionmaker(bind=engine)
         session = SessionLocal()
@@ -376,7 +467,13 @@ class TestTimelineEngineIntegration:
 
     def test_evidence_persisted_with_correct_ids(self, db_session):
         """After persist() + flush(), all Evidence rows have non-null id and source_alert_id."""
+        from app.models.stubs import Alert
+
         alert_id = uuid.uuid4()
+        alert = Alert(id=alert_id, raw_data={})
+        db_session.add(alert)
+        db_session.flush()
+
         cluster = _cluster([_ev(source_alert_id=alert_id)])
         persister = EvidencePersister()
         results = persister.persist([cluster], db_session)
@@ -387,8 +484,13 @@ class TestTimelineEngineIntegration:
     def test_timeline_entries_reference_valid_evidence_ids(self, db_session):
         """Every TimelineEntry.evidence_id must exist as a PK in the evidence table."""
         from app.models.evidence import Evidence
+        from app.models.stubs import Alert
 
         alert_id = uuid.uuid4()
+        alert = Alert(id=alert_id, raw_data={})
+        db_session.add(alert)
+        db_session.flush()
+
         cluster = _cluster([_ev(source_alert_id=alert_id)])
         engine = TimelineEngine()
         timeline = engine.build([cluster], db_session)
@@ -402,8 +504,13 @@ class TestTimelineEngineIntegration:
     def test_rollback_on_assembly_failure(self, db_session):
         """If TimelineAssembler raises after flush, rolling back leaves zero new rows."""
         from app.models.evidence import Evidence
+        from app.models.stubs import Alert
 
         alert_id = uuid.uuid4()
+        alert = Alert(id=alert_id, raw_data={})
+        db_session.add(alert)
+        db_session.flush()
+
         cluster = _cluster([_ev(source_alert_id=alert_id)])
 
         mock_assembler = MagicMock(spec=TimelineAssembler)
@@ -437,6 +544,12 @@ class TestTimelineEngineIntegration:
 
         alert_id_1 = uuid.uuid4()
         alert_id_2 = uuid.uuid4()
+
+        alert1 = Alert(id=alert_id_1, raw_data={})
+        alert2 = Alert(id=alert_id_2, raw_data={})
+        db_session.add(alert1)
+        db_session.add(alert2)
+        db_session.flush()
 
         process_alert = {
             "rule": {"id": "61603"},

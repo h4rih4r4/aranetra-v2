@@ -55,8 +55,10 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
         # Step 4: Evaluate Ownership Engine
         ownership_engine = OwnershipEngine()
         appended_decisions = []
+        all_decisions = []
         for cluster in clusters:
             decision = ownership_engine.determine_ownership(cluster, db_session)
+            all_decisions.append(decision)
             if decision.outcome == "appended":
                 appended_decisions.append(decision)
 
@@ -90,7 +92,7 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
         else:
             # New Investigation path
             # Select decision from first cluster as canonical for new_investigation metadata
-            winning_decision = ownership_engine.determine_ownership(clusters[0], db_session)
+            winning_decision = all_decisions[0]
 
             timeline = timeline_engine.build(clusters, db_session)
             story = narrative_engine.build(timeline, db_session)
