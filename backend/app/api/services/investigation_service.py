@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.attack_story import AttackStory, StoryEvidence
 from app.models.evidence import Evidence
+from app.models.investigation_audit import InvestigationOwnershipAssignment
 from app.api.schemas import InvestigationTimelineReadResponse, TimelineEntryReadResponse
 
 from app.models.stubs import Alert
@@ -13,37 +14,26 @@ from app.engine.investigation.correlator import CorrelationEngine
 from app.engine.investigation.timeline.engine import TimelineEngine
 from app.engine.investigation.narrative.engine import NarrativeEngine
 from app.engine.investigation.mitre.mapper import MitreMapper
+from app.engine.investigation.ownership.engine import OwnershipEngine
+from app.engine.investigation.ownership.types import OwnershipDecision
 
 
 def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
     """
-    Create a new investigation from a raw alert payload.
+    Create a new investigation or append to an existing one from a raw alert payload.
 
     Steps:
-    1. Create Alert row with raw_alert data (ignoring client-supplied source_alert_id).
-    2. Generate server-owned provenance (Alert.id).
-    3. Execute the investigation pipeline:
-        - EvidenceExtractorFactory
-        - CorrelationEngine.run()
-        - TimelineEngine.build()
-        - NarrativeEngine.build()
-        - MitreMapper.map_story()
-    4. Commit transaction.
-    5. Return AttackStory.id.
-
-    Args:
-        raw_alert: The raw alert payload (as a dictionary).
-        db_session: SQLAlchemy session (caller-provided, but we will commit here).
-
-    Returns:
-        The UUID of the created AttackStory.
-
-    Raises:
-        Any exception from the pipeline steps will be propagated after rolling back.
+    1. Create Alert row with raw_alert data.
+    2. Extract evidence using EvidenceExtractorFactory.
+    3. Run CorrelationEngine.run() to generate clusters.
+    4. Evaluate OwnershipEngine.determine_ownership() for all clusters.
+    5. Choose the branch:
+       - Appended Branch: if any cluster matches an active AttackStory, pick the one with highest winning_score.
+       - New Investigation Branch: otherwise, build a new AttackStory.
+    6. Write InvestigationOwnershipAssignment audit logs.
+    7. Commit transaction and return AttackStory.id.
     """
-    # Step 1: Create Alert row.
-    # We ignore any client-supplied source_alert_id because the Alert model doesn't have it.
-    # The Alert.id will serve as the source_alert_id for evidence.
+    # Create Alert row first.
     alert = Alert(raw_data=raw_alert)
     db_session.add(alert)
     # Flush to get the alert ID without committing.
@@ -59,22 +49,81 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
         correlator = CorrelationEngine()
         clusters = correlator.run(evidence_list)
 
-        # Step 4: Build timeline.
+        if not clusters:
+            raise ValueError("No correlation clusters could be created from alert evidence.")
+
+        # Step 4: Evaluate Ownership Engine
+        ownership_engine = OwnershipEngine()
+        appended_decisions = []
+        for cluster in clusters:
+            decision = ownership_engine.determine_ownership(cluster, db_session)
+            if decision.outcome == "appended":
+                appended_decisions.append(decision)
+
         timeline_engine = TimelineEngine()
-        timeline = timeline_engine.build(clusters, db_session)
-
-        # Step 5: Build narrative (persisted AttackStory).
         narrative_engine = NarrativeEngine()
-        story = narrative_engine.build(timeline, db_session)
-
-        # Step 6: Map MITRE techniques.
         mitre_mapper = MitreMapper(db_session)
-        mitre_mapper.map_story(story)
 
-        # Step 7: Commit transaction.
+        if appended_decisions:
+            # Appended path
+            # Select the decision with the highest winning_score
+            winning_decision = max(appended_decisions, key=lambda d: d.winning_score)
+            winning_story_id = winning_decision.winning_story_id
+
+            # A. Persist new evidence
+            new_persisted_evidence = timeline_engine._persister.persist(clusters, db_session)
+
+            # B. Rebuild timeline
+            timeline = timeline_engine.rebuild_story_timeline(
+                winning_story_id, new_persisted_evidence, db_session
+            )
+
+            # C. Regenerate narrative
+            story = narrative_engine.regenerate_story(winning_story_id, timeline, db_session)
+
+            # D. Refresh MITRE mappings
+            mitre_mapper.refresh_mappings(winning_story_id, db_session)
+
+            target_story_id = winning_story_id
+            persisted_list = new_persisted_evidence
+            final_decision = winning_decision
+        else:
+            # New Investigation path
+            # Select decision from first cluster as canonical for new_investigation metadata
+            winning_decision = ownership_engine.determine_ownership(clusters[0], db_session)
+
+            timeline = timeline_engine.build(clusters, db_session)
+            story = narrative_engine.build(timeline, db_session)
+            mitre_mapper.map_story(story)
+
+            target_story_id = story.id
+            persisted_list = timeline.entries
+            final_decision = winning_decision
+
+        # Step 5: Write InvestigationOwnershipAssignment Audit Logs
+        for pe in persisted_list:
+            ev_id = pe.evidence_id
+            if not ev_id:
+                raise ValueError("Cannot log ownership assignment: evidence_id is not populated.")
+
+            assignment = InvestigationOwnershipAssignment(
+                evidence_id=ev_id,
+                story_id=target_story_id,
+                assignment_outcome=final_decision.outcome,
+                actor_type="system",
+                candidate_story_ids=final_decision.candidate_story_ids,
+                hard_match_rules_fired=final_decision.hard_match_rules_fired,
+                winning_score=final_decision.winning_score,
+                correlation_window_seconds=int(ownership_engine.correlation_window_hours * 3600),
+                rejection_reason=final_decision.rejection_reason,
+            )
+            db_session.add(assignment)
+
+        # Step 6: Commit transaction.
         db_session.commit()
 
-        return story.id
+        return target_story_id
+
     except Exception:
         # Rollback on any error to clear partial writes.
         db_session.rollback()
