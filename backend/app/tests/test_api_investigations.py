@@ -9,7 +9,8 @@ from app.api.deps import get_db
 
 client = TestClient(app)
 
-VALID_API_KEY = "SECRET_API_KEY"
+VALID_API_KEY = "aranetra-test-api-key"
+
 
 
 def _override_get_db():
@@ -641,7 +642,7 @@ def test_successful_get_investigations_list():
 
     app.dependency_overrides[get_db] = lambda: mock_db
 
-    response = client.get("/investigations/", headers={"X-API-Key": "SECRET_API_KEY"})
+    response = client.get("/investigations/", headers={"X-API-Key": "aranetra-test-api-key"})
 
     assert response.status_code == 200
     data = response.json()

@@ -195,6 +195,8 @@ No active implementation work. Next milestone: Post-Epic 10 Cleanup and Producti
 | TD-13 | LOW | Narrative and MITRE tests instantiate `EvidenceCluster` directly. Future work: introduce helper fixtures that provide `InvestigationTimelineSchema` instead of constructing upstream correlation DTOs. | `tests/test_narrative.py`, `tests/test_mitre_mapping.py` |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. RegistryExtractor maps fields to target_object and image instead of standard Epic 1 columns file_path and process_name. This causes downstream TimelineEntrySchema fields to remain null and Narrative Engine fallback strings to appear. | extractors/registry.py, narrative/client.py |
 | TD-15 | LOW | `EvidenceItem` (Pydantic) and `Evidence` (SQLAlchemy) share the same column surface but are maintained separately. Any new column added to the ORM model must be manually mirrored on `EvidenceItem`. Accepted as permanent design trade-off per ADR-009. | `schemas/correlation.py`, `models/evidence.py` |
+| TD-16 | MEDIUM | **PARTIALLY RESOLVED** in v1.0.0. Centralized backend config and validation implemented under config.py; frontend client-side fallback is tracked until session auth is implemented. | `backend/app/config.py`, `frontend/src/api/client.ts` |
+
 
 ---
 

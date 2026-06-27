@@ -4,12 +4,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routers import health_router, investigations_router
 
 
+from app.config import settings
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Aranetra API", version="0.9.1")
     
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Allows all origins for development
+        allow_origins=settings.ALLOWED_ORIGINS,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
