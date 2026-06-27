@@ -36,11 +36,16 @@ Aranetra processes security alerts to discover and reconstruct attack stories. I
 - Query execution with index discovery.
 - Pagination using `search_after` to handle large result sets.
 
-### Phase B2: Wazuh Alert Normalization (IN PROGRESS)
+### Phase B2: Wazuh Alert Normalization (COMPLETE)
 - Create `WazuhAlertNormalizer` to convert raw Wazuh alert dicts to `EvidenceItem`.
 - Validate required fields (ID, rule, timestamp).
 - Handle malformed inputs gracefully with domain exceptions (`WazuhValidationError`).
 - Preserve all metadata including original alert string ID and raw payload.
+
+### Phase C: Stateful Polling & Checkpointing (COMPLETE)
+- Implement `CheckpointStore` for atomic, file-backed search_after anchor serialization.
+- Implement `WazuhPoller` to execute exactly one poll cycle, normalize alerts, invoke ingestion hooks, and advance the checkpoint per page.
+- Implement `PollScheduler` to control intervals, backoff, and thread lifecycle.
 
 ---
 
@@ -51,6 +56,9 @@ Aranetra processes security alerts to discover and reconstruct attack stories. I
 - Test normalizer validation: missing ID, missing rule, missing timestamp, invalid type.
 - Test normalizer conversion: process alert, network alert, unknown rule return empty.
 - Test metadata preservation in `data`.
+- Test `CheckpointStore`: load/save, missing file, corrupted JSON, partial file, unsupported schema_version, and permission errors.
+- Test `WazuhPoller`: success, callback failure, checkpoint advancement, duplicate delivery, empty pages, and authentication errors.
+- Test `PollScheduler`: start/stop lifecycle, thread daemon validation, auth error permanently exits scheduler, transient error recovery, and backoff sleep.
 
 ### Integration Tests
 - Validate normalizer integration with `EvidenceExtractorFactory`.
@@ -70,7 +78,7 @@ None.
 - [x] Phase B2 alert normalizer implemented
 - [x] Unit test coverage for normalizer validation and mapping
 - [x] Expose normalizer and validation exceptions from integration init
-- [ ] Phase C ingestion scheduler and collection (Future)
+- [x] Phase C ingestion scheduler and collection (COMPLETE)
 
 ---
 

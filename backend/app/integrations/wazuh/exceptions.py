@@ -42,3 +42,8 @@ class WazuhValidationError(WazuhError):
     """Raised when validation of raw Wazuh alert fails."""
     pass
 
+
+class CheckpointError(WazuhError):
+    """Raised when the checkpoint file cannot be read, written, or parsed."""
+    pass
+

@@ -114,4 +114,4 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ### Epic 11 — Wazuh Integration
 **Status:** 🚧 IN PROGRESS  
 **Epic Document:** `docs/epics/epic_11_wazuh_integration.md`  
-**Summary:** Retrieve and normalize alerts from the Wazuh Indexer. Implemented index discovery, search_after pagination, and the WazuhAlertNormalizer parser.
+**Summary:** Retrieve and normalize alerts from the Wazuh Indexer. Implemented index discovery, search_after pagination, WazuhAlertNormalizer parser, atomic file-backed CheckpointStore, single-cycle WazuhPoller with rich PollResult, and background PollScheduler with backoff. All unit/integration tests passing.

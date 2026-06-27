@@ -177,7 +177,7 @@ Delivered:
 
 ## Active Work
 
-Epic 11 — Wazuh Integration (Phase B2 Normalization) is currently in progress.
+Epic 11 — Wazuh Integration (Phase C Polling & Checkpointing) is complete. Testing shows all tests passing.
 
 
 ## Open Technical Debt (Abridged)
