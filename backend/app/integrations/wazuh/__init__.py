@@ -8,11 +8,14 @@ from app.integrations.wazuh.exceptions import (
     WazuhAuthenticationError,
     WazuhTimeoutError,
     WazuhAPIError,
+    WazuhValidationError,
 )
 from app.integrations.wazuh.models import HealthStatus, WazuhAlertMinimal
+from app.integrations.wazuh.normalizer import WazuhAlertNormalizer
 
 __all__ = [
     "WazuhIndexerClient",
+    "WazuhAlertNormalizer",
     "HealthStatus",
     "WazuhAlertMinimal",
     "WazuhError",
@@ -21,4 +24,5 @@ __all__ = [
     "WazuhAuthenticationError",
     "WazuhTimeoutError",
     "WazuhAPIError",
+    "WazuhValidationError",
 ]

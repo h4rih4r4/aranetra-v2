@@ -57,22 +57,29 @@ Raw Alert
   - Refined unit test `test_client_get_alert_indices_success` to accurately represent realistic OpenSearch index pattern filtering by removing `.kibana_1`.
   - Added safe, pagination-related debug logging in `search_alerts()` to log pagination transitions without exposing query bodies or credentials.
   - Verified 213/213 backend tests passing with no regressions.
+- **Epic 11 Wazuh Integration — Phase B2 Alert Normalization.**
+  - Created `WazuhAlertNormalizer` in `backend/app/integrations/wazuh/normalizer.py` to parse raw alerts into type-safe `EvidenceItem` Pydantic models.
+  - Implemented strict validation checks for `id`/`_id`, `rule.id`, and `timestamp` (ISO 8601 formatting).
+  - Resolved string-to-UUID translation using a deterministic `uuid.uuid5` namespace fallback to preserve provenance.
+  - Preserved original rule IDs, raw alert IDs, and the full raw alert payload inside the `data` dictionary field.
+  - Wrote a comprehensive unit test suite in `backend/app/tests/integrations/test_wazuh_normalizer.py` with 10 passing tests.
+  - Verified 223/223 backend tests passing with no regressions.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Commit Phase B1 & Transition to Phase B2
-- Stage and commit the refined Phase B1 implementation.
-- Begin Phase B2 (Normalization and Mapping): Implement `WazuhAlertNormalizer` (or equivalent) to ingest `WazuhAlertMinimal` and convert to `EvidenceItem`.
-- Build the corresponding test suite for the normalization logic.
-- Validate that it correctly hooks into the existing `EvidenceExtractorFactory`.
+### Priority 1 — Phase C Ingestion Scheduler and Collection
+- Transition to Phase C: Implement the Wazuh Ingestion Service, polling loops, checkpointing, and scheduler.
+- Build corresponding test suite for the ingestion logic.
 
 ### Priority 2 — Remaining Post-Epic 10 Cleanup
 - Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
 - Untrack and purge `backend/pytest_output.txt` from history.
 - Clean up datetime.utcnow() deprecation warnings in the test suite.
 - Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
+
+
 
 ## Architecture Rules (Non-Negotiable)
 

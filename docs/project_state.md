@@ -177,7 +177,8 @@ Delivered:
 
 ## Active Work
 
-No active implementation work. Next milestone: Post-Epic 10 Cleanup and Production Hardening.
+Epic 11 — Wazuh Integration (Phase B2 Normalization) is currently in progress.
+
 
 ## Open Technical Debt (Abridged)
 
@@ -221,4 +222,4 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 
 ## Next Milestone
 
-`v1.0.0` — Epic 10: Multi-Alert Investigation Correlation.
+`v1.2.0` — Epic 11: Wazuh Integration.
