@@ -51,19 +51,21 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-27)
 
-- **Epic 11 Wazuh Integration — Phase A Implementation Completed.**
-  - Implemented unit test suite in `backend/app/tests/integrations/test_wazuh_client.py` using `unittest.mock.patch` for `httpx.Client` and properties.
-  - Fixed module imports within `app.integrations.wazuh` to strip the incorrect `backend.` prefix.
-  - Corrected `WazuhConnectionError` causal chain parsing in `health_check` to correctly evaluate the TLS verification failure by reading the full nested `__cause__` trace.
-  - Validated that the backend test suite completes with 209 passing tests and 0 failures.
+- **Epic 11 Wazuh Integration — Phase B1 Alert Retrieval & Phase B1.5 Live Validation and Refinement.**
+  - Implemented `WazuhIndexerClient` query execution, index discovery, and pagination with `search_after`.
+  - Created live validation suite `validate_b1_live.py` and resolved credential audit pathways.
+  - Refined unit test `test_client_get_alert_indices_success` to accurately represent realistic OpenSearch index pattern filtering by removing `.kibana_1`.
+  - Added safe, pagination-related debug logging in `search_alerts()` to log pagination transitions without exposing query bodies or credentials.
+  - Verified 213/213 backend tests passing with no regressions.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 11 Wazuh Integration: Phase B (Normalization and Mapping)
-- Implement `WazuhAlertNormalizer` (or equivalent) to ingest `WazuhAlertMinimal` and convert to `EvidenceItem`.
-- Build corresponding test suite for the normalization logic.
+### Priority 1 — Commit Phase B1 & Transition to Phase B2
+- Stage and commit the refined Phase B1 implementation.
+- Begin Phase B2 (Normalization and Mapping): Implement `WazuhAlertNormalizer` (or equivalent) to ingest `WazuhAlertMinimal` and convert to `EvidenceItem`.
+- Build the corresponding test suite for the normalization logic.
 - Validate that it correctly hooks into the existing `EvidenceExtractorFactory`.
 
 ### Priority 2 — Remaining Post-Epic 10 Cleanup

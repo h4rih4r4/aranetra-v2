@@ -168,11 +168,30 @@ class WazuhIndexerClient:
             message=message,
         )
 
-    def search_alerts(self, query: dict, size: Optional[int] = None, search_after: Optional[list] = None) -> List[WazuhAlertMinimal]:
-        """Query indexer matches from the wazuh-alerts-* indices.
+    def get_alert_indices(self, pattern: str = "wazuh-alerts-*") -> List[str]:
+        """Discover available Wazuh alert indices.
+
+        Args:
+            pattern: The index naming pattern to search for.
+
+        Returns:
+            A sorted list of index names.
+        """
+        response = self._request("GET", f"/_cat/indices/{pattern}?format=json")
+        try:
+            data = response.json()
+            # _cat/indices returns a list of dicts, each with an 'index' key
+            indices = [item["index"] for item in data if "index" in item]
+            return sorted(indices)
+        except ValueError as exc:
+            raise WazuhAPIError("Malformed JSON response from Indexer when discovering indices.") from exc
+
+    def search_alerts(self, query: dict, indices: str | List[str] = "wazuh-alerts-*", size: Optional[int] = None, search_after: Optional[list] = None) -> List[WazuhAlertMinimal]:
+        """Query indexer matches from the specified indices.
 
         Args:
             query: The OpenSearch query DSL dictionary.
+            indices: The index or list of indices to query.
             size: Page size limit (defaults to config page size).
             search_after: Pagination sort anchor.
 
@@ -187,8 +206,17 @@ class WazuhIndexerClient:
         }
         if search_after:
             body["search_after"] = search_after
+            logger.debug("Querying paginated Wazuh alerts page after: %s", search_after)
+        else:
+            logger.debug("Querying initial page of Wazuh alerts")
 
-        response = self._request("POST", "/wazuh-alerts-*/_search", json=body)
+        if isinstance(indices, list):
+            index_path = ",".join(indices)
+        else:
+            index_path = indices
+
+        logger.info("Querying Wazuh alerts from indices: %s", index_path)
+        response = self._request("POST", f"/{index_path}/_search", json=body)
 
         try:
             data = response.json()
@@ -218,6 +246,7 @@ class WazuhIndexerClient:
                 )
             )
 
+        logger.info("Successfully retrieved %d alerts from %s.", len(alerts), index_path)
         return alerts
 
     def close(self) -> None:

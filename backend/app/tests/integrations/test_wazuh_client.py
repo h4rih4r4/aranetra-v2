@@ -236,3 +236,70 @@ def test_client_search_alerts_success(mock_settings, mock_httpx_client):
     assert posted_json["size"] == 10
     assert posted_json["sort"] == [{"timestamp": "asc"}, {"_id": "asc"}]
     assert posted_json["search_after"] == ["anchor-1", "anchor-2"]
+
+
+def test_client_get_alert_indices_success(mock_settings, mock_httpx_client):
+    """Test successful discovery of Wazuh alert indices."""
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.json.return_value = [
+        {"health": "green", "status": "open", "index": "wazuh-alerts-4.x-2023.10.01"},
+        {"health": "green", "status": "open", "index": "wazuh-alerts-4.x-2023.10.02"},
+    ]
+    mock_httpx_client.request.return_value = mock_response
+
+    client = WazuhIndexerClient(transport=mock_httpx_client)
+    indices = client.get_alert_indices()
+
+    assert len(indices) == 2
+    assert indices == [
+        "wazuh-alerts-4.x-2023.10.01",
+        "wazuh-alerts-4.x-2023.10.02",
+    ]
+    mock_httpx_client.request.assert_called_once_with(
+        "GET", "https://wazuh-indexer.test:9200/_cat/indices/wazuh-alerts-*?format=json"
+    )
+
+
+def test_client_get_alert_indices_malformed(mock_settings, mock_httpx_client):
+    """Test that malformed JSON response raises WazuhAPIError on index discovery."""
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.json.side_effect = ValueError("Invalid JSON")
+    mock_httpx_client.request.return_value = mock_response
+
+    client = WazuhIndexerClient(transport=mock_httpx_client)
+
+    with pytest.raises(WazuhAPIError) as exc_info:
+        client.get_alert_indices()
+
+    assert "Malformed JSON response" in str(exc_info.value)
+
+
+def test_client_search_alerts_multiple_indices(mock_settings, mock_httpx_client):
+    """Test search alerts with multiple indices properly formatting URL."""
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"hits": {"hits": []}}
+    mock_httpx_client.request.return_value = mock_response
+
+    client = WazuhIndexerClient(transport=mock_httpx_client)
+    alerts = client.search_alerts(query={"match_all": {}}, indices=["idx-1", "idx-2"])
+
+    assert len(alerts) == 0
+    called_args, _ = mock_httpx_client.request.call_args
+    assert called_args[0] == "POST"
+    assert "idx-1,idx-2/_search" in called_args[1]
+
+
+def test_client_search_alerts_empty(mock_settings, mock_httpx_client):
+    """Test search alerts handles empty hits properly."""
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"hits": {"hits": []}}
+    mock_httpx_client.request.return_value = mock_response
+
+    client = WazuhIndexerClient(transport=mock_httpx_client)
+    alerts = client.search_alerts(query={"match_all": {}})
+
+    assert len(alerts) == 0
