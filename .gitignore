@@ -15,3 +15,5 @@ graphify-out/
 
 .agents/
 .claude/
+backend/pytest_output.txt
+

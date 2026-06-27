@@ -49,22 +49,28 @@ Raw Alert
 
 ---
 
-## What Was Done In The Last Session (2026-06-23)
+## What Was Done In The Last Session (2026-06-27)
 
-- Reconciled documentation governance for Epic 10:
-  - Updated status of Epic 10 to COMPLETE in `docs/roadmap.md`, `docs/project_state.md`, `docs/epics/epic_10_multi_alert_correlation.md`, and `HANDOVER.md`.
-  - Reverted ADR-011 (Asynchronous pipeline) status to PROPOSED in decisions/ADRs to match the synchronous scope implemented.
-  - Finalized ADR-012 (Investigation Ownership Model) status as ACCEPTED.
-- Prior session:
-  - Addressed Architecture Review finding D-1 in `backend/app/api/services/investigation_service.py` (removed redundant database call to `ownership_engine.determine_ownership` in the new-investigation fallback).
-  - Validated Step 10 `create_investigation` integration orchestration with unit tests in `test_investigation_service.py`.
+- **TD-16: Centralized Configuration & Secret Management — backend portion RESOLVED.**
+  - Rewrote `backend/app/config.py` using `pydantic-settings.BaseSettings` with `ARANETRA_` env prefix, `.env` file support, and automatic type coercion.
+  - Added `DEBUG` field (defaults `True` in dev, auto-flips to `False` in production).
+  - Production fail-fast enforced via `model_validator(mode='after')` — cannot be bypassed.
+  - Removed hardcoded `API_KEY = "SECRET_API_KEY"` from `investigations.py` (prior session).
+  - Removed wildcard `allow_origins=["*"]` CORS from `main.py` (prior session).
+  - Removed redundant `DATABASE_URL` module-level alias from `session.py`.
+  - Removed dangling `DATABASE_URL` fallback env var from config.
+  - Added `pydantic-settings>=2.0` to `requirements.txt`, tightened `pydantic>=2.0`.
+  - Updated `test_api_auth.py`: catches `ValidationError` instead of `RuntimeError`, added DEBUG tests.
+  - **200/200 tests pass, 0 failures.**
+- Updated TD-16 status in `docs/project_state.md` to PARTIALLY RESOLVED (frontend portion remains).
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Post-Epic 10 Cleanup and Production Hardening
-- Restrict wildcard CORS policy (`allow_origins=["*"]`) in `backend/app/main.py` to only allowed origins.
+### Priority 1 — Remaining Post-Epic 10 Cleanup
+- Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
+- Untrack and purge `backend/pytest_output.txt` from history.
 - Clean up datetime.utcnow() deprecation warnings in the test suite.
 - Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
 
@@ -155,4 +161,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-23*
+*Last updated: 2026-06-27*
