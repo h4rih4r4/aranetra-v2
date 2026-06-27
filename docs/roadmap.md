@@ -108,3 +108,10 @@ Design → Implementation → Testing → Review → Documentation → Tag
 **Version:** `v1.0.0`  
 **Epic Document:** `docs/epics/epic_10_multi_alert_correlation.md`  
 **Summary:** Stateful multi-alert investigation correlation. Implemented candidate discovery, Hard Match (HM-01, HM-02, HM-03), and scoring model per ADR-012, allowing synchronous DB-backed appending of telemetry to active investigations.
+
+---
+
+### Epic 11 — Wazuh Integration
+**Status:** 🚧 IN PROGRESS  
+**Epic Document:** `docs/epics/epic_11_wazuh_integration.md`  
+**Summary:** Retrieve and normalize alerts from the Wazuh Indexer. Implemented index discovery, search_after pagination, WazuhAlertNormalizer parser, atomic file-backed CheckpointStore, single-cycle WazuhPoller with rich PollResult, and background PollScheduler with backoff. All unit/integration tests passing.

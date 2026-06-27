@@ -33,5 +33,17 @@ class WazuhSettingsWrapper:
     def page_size(self) -> int:
         return settings.WAZUH_PAGE_SIZE
 
+    @property
+    def enabled(self) -> bool:
+        return settings.WAZUH_ENABLED
+
+    @property
+    def poll_interval(self) -> float:
+        return settings.WAZUH_POLL_INTERVAL
+
+    @property
+    def checkpoint_file(self) -> str:
+        return settings.WAZUH_CHECKPOINT_FILE
+
 
 wazuh_settings = WazuhSettingsWrapper()

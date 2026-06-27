@@ -36,3 +36,14 @@ class WazuhAPIError(WazuhError):
         super().__init__(message)
         self.status_code = status_code
         self.response_body = response_body
+
+
+class WazuhValidationError(WazuhError):
+    """Raised when validation of raw Wazuh alert fails."""
+    pass
+
+
+class CheckpointError(WazuhError):
+    """Raised when the checkpoint file cannot be read, written, or parsed."""
+    pass
+

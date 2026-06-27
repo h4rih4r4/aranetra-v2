@@ -51,26 +51,42 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-27)
 
-- **Epic 11 Wazuh Integration — Phase A Implementation Completed.**
-  - Implemented unit test suite in `backend/app/tests/integrations/test_wazuh_client.py` using `unittest.mock.patch` for `httpx.Client` and properties.
-  - Fixed module imports within `app.integrations.wazuh` to strip the incorrect `backend.` prefix.
-  - Corrected `WazuhConnectionError` causal chain parsing in `health_check` to correctly evaluate the TLS verification failure by reading the full nested `__cause__` trace.
-  - Validated that the backend test suite completes with 209 passing tests and 0 failures.
+- **Epic 11 Wazuh Integration — Phase B1 Alert Retrieval & Phase B1.5 Live Validation and Refinement.**
+  - Implemented `WazuhIndexerClient` query execution, index discovery, and pagination with `search_after`.
+  - Created live validation suite `validate_b1_live.py` and resolved credential audit pathways.
+  - Refined unit test `test_client_get_alert_indices_success` to accurately represent realistic OpenSearch index pattern filtering by removing `.kibana_1`.
+  - Added safe, pagination-related debug logging in `search_alerts()` to log pagination transitions without exposing query bodies or credentials.
+  - Verified 213/213 backend tests passing with no regressions.
+- **Epic 11 Wazuh Integration — Phase B2 Alert Normalization.**
+  - Created `WazuhAlertNormalizer` in `backend/app/integrations/wazuh/normalizer.py` to parse raw alerts into type-safe `EvidenceItem` Pydantic models.
+  - Implemented strict validation checks for `id`/`_id`, `rule.id`, and `timestamp` (ISO 8601 formatting).
+  - Resolved string-to-UUID translation using a deterministic `uuid.uuid5` namespace fallback to preserve provenance.
+  - Preserved original rule IDs, raw alert IDs, and the full raw alert payload inside the `data` dictionary field.
+  - Wrote a comprehensive unit test suite in `backend/app/tests/integrations/test_wazuh_normalizer.py` with 10 passing tests.
+  - Verified 223/223 backend tests passing with no regressions.
+- **Epic 11 Wazuh Integration — Phase C Stateful Polling & Checkpointing.**
+  - Implemented `CheckpointStore` for POSIX-atomic search_after anchor serialization in JSON format.
+  - Implemented `WazuhPoller` to execute exactly one poll cycle, normalize raw alerts, invoke caller-supplied ingestion hooks, and advance the checkpoint per page to guarantee at-least-once delivery semantics.
+  - Implemented `PollScheduler` to control polling intervals, manage thread background daemon lifecycles, and handle exponential backoff and fatal authorization error conditions.
+  - Extended centralized configuration with `WAZUH_ENABLED`, `WAZUH_POLL_INTERVAL`, and `WAZUH_CHECKPOINT_FILE`.
+  - Created a robust test suite covering CheckpointStore, WazuhPoller, and PollScheduler, and verified all 279 backend tests pass.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 11 Wazuh Integration: Phase B (Normalization and Mapping)
-- Implement `WazuhAlertNormalizer` (or equivalent) to ingest `WazuhAlertMinimal` and convert to `EvidenceItem`.
-- Build corresponding test suite for the normalization logic.
-- Validate that it correctly hooks into the existing `EvidenceExtractorFactory`.
+### Priority 1 — Phase D Wazuh Ingestion Service Integration
+- Integrate `PollScheduler` with backend application startup and shutdown lifecycle event hooks.
+- Implement distributed locking (e.g. Redis or file-based lock) to ensure only one replica runs the background poller in containerized deployments.
+- Expose administrative endpoints to retrieve last poll status, trigger manual polls, or reset checkpoints.
 
 ### Priority 2 — Remaining Post-Epic 10 Cleanup
 - Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
 - Untrack and purge `backend/pytest_output.txt` from history.
 - Clean up datetime.utcnow() deprecation warnings in the test suite.
 - Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
+
+
 
 ## Architecture Rules (Non-Negotiable)
 
