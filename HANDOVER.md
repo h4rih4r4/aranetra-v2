@@ -51,24 +51,22 @@ Raw Alert
 
 ## What Was Done In The Last Session (2026-06-27)
 
-- **TD-16: Centralized Configuration & Secret Management — backend portion RESOLVED.**
-  - Rewrote `backend/app/config.py` using `pydantic-settings.BaseSettings` with `ARANETRA_` env prefix, `.env` file support, and automatic type coercion.
-  - Added `DEBUG` field (defaults `True` in dev, auto-flips to `False` in production).
-  - Production fail-fast enforced via `model_validator(mode='after')` — cannot be bypassed.
-  - Removed hardcoded `API_KEY = "SECRET_API_KEY"` from `investigations.py` (prior session).
-  - Removed wildcard `allow_origins=["*"]` CORS from `main.py` (prior session).
-  - Removed redundant `DATABASE_URL` module-level alias from `session.py`.
-  - Removed dangling `DATABASE_URL` fallback env var from config.
-  - Added `pydantic-settings>=2.0` to `requirements.txt`, tightened `pydantic>=2.0`.
-  - Updated `test_api_auth.py`: catches `ValidationError` instead of `RuntimeError`, added DEBUG tests.
-  - **200/200 tests pass, 0 failures.**
-- Updated TD-16 status in `docs/project_state.md` to PARTIALLY RESOLVED (frontend portion remains).
+- **Epic 11 Wazuh Integration — Phase A Implementation Completed.**
+  - Implemented unit test suite in `backend/app/tests/integrations/test_wazuh_client.py` using `unittest.mock.patch` for `httpx.Client` and properties.
+  - Fixed module imports within `app.integrations.wazuh` to strip the incorrect `backend.` prefix.
+  - Corrected `WazuhConnectionError` causal chain parsing in `health_check` to correctly evaluate the TLS verification failure by reading the full nested `__cause__` trace.
+  - Validated that the backend test suite completes with 209 passing tests and 0 failures.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Remaining Post-Epic 10 Cleanup
+### Priority 1 — Epic 11 Wazuh Integration: Phase B (Normalization and Mapping)
+- Implement `WazuhAlertNormalizer` (or equivalent) to ingest `WazuhAlertMinimal` and convert to `EvidenceItem`.
+- Build corresponding test suite for the normalization logic.
+- Validate that it correctly hooks into the existing `EvidenceExtractorFactory`.
+
+### Priority 2 — Remaining Post-Epic 10 Cleanup
 - Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
 - Untrack and purge `backend/pytest_output.txt` from history.
 - Clean up datetime.utcnow() deprecation warnings in the test suite.

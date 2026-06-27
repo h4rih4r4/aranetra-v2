@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     ]
     DEBUG: bool = True
 
+    # Wazuh Indexer configuration (defaults to None to support optional deployment)
+    WAZUH_INDEXER_URL: str = "https://localhost:9200"
+    WAZUH_USERNAME: str | None = None
+    WAZUH_PASSWORD: str | None = None
+    WAZUH_VERIFY_TLS: bool = True
+    WAZUH_REQUEST_TIMEOUT: float = 10.0
+    WAZUH_PAGE_SIZE: int = 250
+
     @model_validator(mode="after")
     def _enforce_production_constraints(self) -> "Settings":
         """Fail fast if production is missing required secrets."""
