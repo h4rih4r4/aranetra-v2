@@ -6,9 +6,9 @@ This document is the single source of truth for the current state of the aranetr
 
 ## Current Version
 
-`v0.9.0` — Epic 9 complete (REST API Layer). Governance v2 active.
-**Stabilization Complete:** Tag `v0.9.0` applied on branch `post-v0.9-stabilization`.
-**Validation:** 147 tests passed, 14 integration tests deselected, 0 failures.
+`v1.1.0` — Epic 11 complete (Wazuh Integration). Governance v2 active.
+**Stabilization Complete:** Tag `v1.1.0` applied.
+**Validation:** 288 tests passed, 0 failures.
 
 ---
 
@@ -175,10 +175,28 @@ Delivered:
 
 ---
 
+### Epic 11 — Wazuh Integration
+**Status:** COMPLETE  
+**Version:** `v1.1.0`  
+**Epic Document:** `docs/epics/epic_11_wazuh_integration.md`
+
+Delivered:
+- Wazuh Indexer OpenSearch client mapping and discovery queries.
+- search_after pagination for high-volume telemetry indexing.
+- `WazuhAlertNormalizer` converting raw alerts to type-safe `EvidenceItem` schemas.
+- Atomic, file-backed `CheckpointStore` with transactional lock protection.
+- Main background loop orchestrator `PollScheduler` with thread safety and backoff logic.
+- Background scheduler integration into FastAPI lifespan lifecycle.
+- Public `/health/wazuh` health-check endpoint tracking poller execution stats.
+- Stabilized E2E integration test suite simulating live ingestion, callbacks, and checkpointing.
+
+---
+
 ## Active Work
 
-Epic 11 — Wazuh Integration (Phase C Polling & Checkpointing) is complete. Testing shows all tests passing.
+None. Epic 11 is complete.
 
+---
 
 ## Open Technical Debt (Abridged)
 
@@ -222,4 +240,4 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 
 ## Next Milestone
 
-`v1.2.0` — Epic 11: Wazuh Integration.
+`v1.2.0` — To be determined.

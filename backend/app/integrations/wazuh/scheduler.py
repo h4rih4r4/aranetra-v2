@@ -32,6 +32,8 @@ Authentication errors:
 """
 
 import logging
+import os
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -72,6 +74,7 @@ class PollScheduler:
         poller: WazuhPoller,
         *,
         interval_seconds: float = 30.0,
+        lock_file_path: Optional[str] = None,
     ) -> None:
         """
         Args:
@@ -80,9 +83,16 @@ class PollScheduler:
                               cycles.  If a cycle takes longer than this value,
                               the next cycle begins immediately (no overlap,
                               no skip — delay-based scheduling).
+            lock_file_path: Optional path to a POSIX flock file.  When set,
+                            the scheduler acquires an exclusive non-blocking
+                            lock before each poll cycle.  If the lock is held
+                            by another process (e.g. a second replica), the
+                            cycle is skipped until the next interval.  Has no
+                            effect on Windows.
         """
         self._poller = poller
         self._interval = interval_seconds
+        self._lock_file_path = lock_file_path
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._last_result: Optional[PollResult] = None
@@ -159,7 +169,10 @@ class PollScheduler:
             cycle_start_mono = time.monotonic()
 
             try:
-                result = self._poller.poll()
+                if self._lock_file_path and sys.platform != "win32":
+                    result = self._poll_with_lock()
+                else:
+                    result = self._poller.poll()
                 with self._result_lock:
                     self._last_result = result
 
@@ -240,3 +253,56 @@ class PollScheduler:
                 sleep_time,
             )
             self._stop_event.wait(sleep_time)
+
+    def _poll_with_lock(self) -> PollResult:
+        """Acquire an exclusive POSIX flock then delegate to the poller.
+
+        If the lock is already held by another process (a second replica),
+        the cycle is skipped and a PollResult with a descriptive error is
+        returned so the caller can store it in last_result() without
+        counting it as a fatal or transient failure.
+
+        Only called on non-Windows platforms when lock_file_path is set.
+        """
+        import fcntl
+
+        lock_dir = os.path.dirname(self._lock_file_path)
+        if lock_dir and not os.path.exists(lock_dir):
+            os.makedirs(lock_dir, exist_ok=True)
+
+        lock_fd = open(self._lock_file_path, "w")  # noqa: WPS515
+        try:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                logger.info(
+                    "scheduler: lock held by another process — skipping cycle. "
+                    "lock_file=%s",
+                    self._lock_file_path,
+                )
+                now = datetime.now(timezone.utc)
+                return PollResult(
+                    cycle_started_at=now,
+                    cycle_finished_at=now,
+                    duration_seconds=0.0,
+                    alerts_retrieved=0,
+                    evidence_produced=0,
+                    alerts_skipped=0,
+                    pages_fetched=0,
+                    checkpoint_before=None,
+                    checkpoint_after=None,
+                    error="Skipped: lock held by another process",
+                    fatal=False,
+                )
+
+            return self._poller.poll()
+
+        finally:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            except Exception:
+                pass
+            try:
+                lock_fd.close()
+            except Exception:
+                pass

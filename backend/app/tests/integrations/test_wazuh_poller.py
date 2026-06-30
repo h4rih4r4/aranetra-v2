@@ -4,6 +4,7 @@ All external dependencies (client, normalizer, checkpoint, callback) are
 mocked.  Each test covers exactly one logical behaviour of poll().
 """
 
+import sys
 import uuid
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, call, patch

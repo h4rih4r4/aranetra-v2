@@ -133,3 +133,24 @@ class InvestigationTimelineReadResponse(BaseModel):
     entries: list[TimelineEntryReadResponse] = Field(default_factory=list, description="Ordered timeline entries.")
 
     model_config = {"from_attributes": True}
+
+
+class PollResultSchema(BaseModel):
+    cycle_started_at: datetime = Field(..., description="UTC timestamp when poll() was entered.")
+    cycle_finished_at: datetime = Field(..., description="UTC timestamp when poll() returned.")
+    duration_seconds: float = Field(..., description="Wall-clock seconds for this cycle.")
+    alerts_retrieved: int = Field(..., description="Total raw hits received from the Indexer.")
+    evidence_produced: int = Field(..., description="EvidenceItems successfully dispatched.")
+    alerts_skipped: int = Field(..., description="Alerts that failed validation.")
+    pages_fetched: int = Field(..., description="Number of search_after pages fetched.")
+    checkpoint_before: list | None = Field(None, description="The search_after anchor loaded at cycle start.")
+    checkpoint_after: list | None = Field(None, description="The search_after anchor written at cycle end.")
+    error: str | None = Field(None, description="Human-readable error message.")
+    fatal: bool = Field(False, description="True if the error is non-recoverable.")
+
+    model_config = {"from_attributes": True}
+
+
+class WazuhHealthResponse(StatusResponse):
+    scheduler_running: bool = Field(..., description="Whether the background polling thread is currently alive.")
+    last_poll_result: PollResultSchema | None = Field(None, description="Summary of the last completed poll cycle.")

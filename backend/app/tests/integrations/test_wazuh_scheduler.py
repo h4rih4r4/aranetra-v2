@@ -5,6 +5,7 @@ test execution fast and deterministic.  All alert logic is delegated to a
 mocked WazuhPoller.
 """
 
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -339,3 +340,62 @@ class TestPollSchedulerGracefulShutdown:
             assert s._thread.daemon is True
         finally:
             s.stop(timeout=2.0)
+
+
+# ---------------------------------------------------------------------------
+# Distributed Locking
+# ---------------------------------------------------------------------------
+
+
+class TestPollSchedulerLocking:
+
+    def test_scheduler_locking_happy_path(self, mock_poller, tmp_path):
+        """Scheduler acquires lock, runs poll, releases lock."""
+        lock_file = tmp_path / "scheduler.lock"
+        s = PollScheduler(poller=mock_poller, interval_seconds=0.01, lock_file_path=str(lock_file))
+        mock_poller.poll.return_value = _success_result()
+        s.start()
+        time.sleep(0.05)
+        s.stop(timeout=2.0)
+        assert mock_poller.poll.call_count >= 1
+        assert lock_file.exists()
+
+    def test_scheduler_locking_contention(self, mock_poller, tmp_path):
+        """If lock is held by another process, scheduler skips cycle."""
+        lock_file = tmp_path / "scheduler.lock"
+        s = PollScheduler(poller=mock_poller, interval_seconds=0.01, lock_file_path=str(lock_file))
+
+        # Pre-acquire the lock to simulate another process
+        fd = open(lock_file, "w")
+        if sys.platform != "win32":
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        try:
+            mock_poller.poll.return_value = _success_result()
+            s.start()
+            time.sleep(0.05)
+            s.stop(timeout=2.0)
+            # Poller should not have been called because lock was held
+            mock_poller.poll.assert_not_called()
+        finally:
+            if sys.platform != "win32":
+                import fcntl
+
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except Exception:
+                    pass
+            fd.close()
+
+    def test_scheduler_no_lock_file_on_windows(self, mock_poller, tmp_path):
+        """Lock file has no effect on Windows."""
+        lock_file = tmp_path / "scheduler.lock"
+        s = PollScheduler(poller=mock_poller, interval_seconds=0.01, lock_file_path=str(lock_file))
+        mock_poller.poll.return_value = _success_result()
+        s.start()
+        time.sleep(0.05)
+        s.stop(timeout=2.0)
+        # On Windows, lock is ignored; poller should be called
+        assert mock_poller.poll.call_count >= 1

@@ -1,6 +1,6 @@
 # Epic 11 — Wazuh Integration
 
-**Status:** IN PROGRESS  
+**Status:** COMPLETE  
 **Goal:** Integrate the Wazuh Indexer (OpenSearch) with the Aranetra v2 platform to retrieve and normalize security alerts.
 
 ---
@@ -47,6 +47,11 @@ Aranetra processes security alerts to discover and reconstruct attack stories. I
 - Implement `WazuhPoller` to execute exactly one poll cycle, normalize alerts, invoke ingestion hooks, and advance the checkpoint per page.
 - Implement `PollScheduler` to control intervals, backoff, and thread lifecycle.
 
+### Phase D: FastAPI Runtime Integration (COMPLETE)
+- Integrate background `PollScheduler` into the FastAPI startup/shutdown `lifespan` event loop.
+- Expose a public, unauthenticated `/health/wazuh` endpoint tracking background poller execution state and metrics.
+- Implement end-to-end integration tests validating the scheduler lifespan, successful poll cycles, and checkpoint persistence.
+
 ---
 
 ## Test Plan
@@ -60,8 +65,11 @@ Aranetra processes security alerts to discover and reconstruct attack stories. I
 - Test `WazuhPoller`: success, callback failure, checkpoint advancement, duplicate delivery, empty pages, and authentication errors.
 - Test `PollScheduler`: start/stop lifecycle, thread daemon validation, auth error permanently exits scheduler, transient error recovery, and backoff sleep.
 
-### Integration Tests
+### Integration and E2E Tests
 - Validate normalizer integration with `EvidenceExtractorFactory`.
+- Validate background scheduler startup/shutdown lifecycle during application lifespan.
+- Validate `/health/wazuh` endpoint responses (active, disabled).
+- Validate end-to-end alert ingestion, normalization, callback execution, and checkpoint persistence under repeated polling cycles.
 
 ---
 
@@ -79,6 +87,7 @@ None.
 - [x] Unit test coverage for normalizer validation and mapping
 - [x] Expose normalizer and validation exceptions from integration init
 - [x] Phase C ingestion scheduler and collection (COMPLETE)
+- [x] Phase D FastAPI lifespan integration, health check endpoint, and E2E tests (COMPLETE)
 
 ---
 

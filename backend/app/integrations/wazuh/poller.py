@@ -176,18 +176,17 @@ class WazuhPoller:
         started_at = datetime.now(timezone.utc)
         start_mono = time.monotonic()
 
-        # Counters — exposed in PollResult for metrics
+        # Load checkpoint (handles missing file gracefully)
+        checkpoint_before = self._load_checkpoint_safe()
+        current_anchor: Optional[List] = checkpoint_before
+        checkpoint_after: Optional[List] = None
+
         alerts_retrieved = 0
         evidence_produced = 0
         alerts_skipped = 0
         pages_fetched = 0
         error_msg: Optional[str] = None
         fatal = False
-
-        # Load checkpoint (handles missing file gracefully)
-        checkpoint_before = self._load_checkpoint_safe()
-        current_anchor: Optional[List] = checkpoint_before
-        checkpoint_after: Optional[List] = None
 
         logger.info(
             "poller.poll: cycle started index_pattern=%s search_after=%s",
@@ -289,7 +288,7 @@ class WazuhPoller:
             raise
 
         except Exception as exc:  # noqa: BLE001
-            logger.error("poller.poll: unexpected error: %s", exc)
+            logger.exception("poller.poll: unexpected error")
             error_msg = str(exc)
 
         finished_at = datetime.now(timezone.utc)
