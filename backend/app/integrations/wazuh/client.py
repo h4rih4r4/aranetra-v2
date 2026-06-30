@@ -121,6 +121,45 @@ class WazuhIndexerClient:
         url = f"{self.base_url}/{path.lstrip('/')}"
         return self._retry_policy.execute(self._client.request, method, url, **kwargs)
 
+    def _execute_search(
+        self,
+        query: dict,
+        indices: str | List[str],
+        size: Optional[int],
+        search_after: Optional[list],
+    ) -> List[Dict[str, Any]]:
+        """Build and execute a search request; return raw hits list.
+
+        Shared by search_alerts() and search_alerts_raw().
+        Both callers post-process the hits differently but share the same
+        body construction, HTTP call, and JSON parsing.
+
+        Args:
+            query:        OpenSearch query DSL.
+            indices:      Index or list of indices.
+            size:         Page size (defaults to config page_size if None).
+            search_after: Sort anchor, or None for the first page.
+
+        Returns:
+            Raw list of hit dicts from ``data['hits']['hits']``.
+        """
+        size = size or wazuh_settings.page_size
+        body: Dict[str, Any] = {
+            "query": query,
+            "size": size,
+            "sort": [{"timestamp": "asc"}, {"_id": "asc"}],
+        }
+        if search_after:
+            body["search_after"] = search_after
+
+        index_path = ",".join(indices) if isinstance(indices, list) else indices
+        response = self._request("POST", f"/{index_path}/_search", json=body)
+        try:
+            data = response.json()
+            return data.get("hits", {}).get("hits", [])
+        except ValueError as exc:
+            raise WazuhAPIError("Malformed JSON response from Indexer search.") from exc
+
     def get_version(self) -> str:
         """Retrieve the software version signature of the indexer cluster."""
         response = self._request("GET", "/")
@@ -186,7 +225,13 @@ class WazuhIndexerClient:
         except ValueError as exc:
             raise WazuhAPIError("Malformed JSON response from Indexer when discovering indices.") from exc
 
-    def search_alerts(self, query: dict, indices: str | List[str] = "wazuh-alerts-*", size: Optional[int] = None, search_after: Optional[list] = None) -> List[WazuhAlertMinimal]:
+    def search_alerts(
+        self,
+        query: dict,
+        indices: str | List[str] = "wazuh-alerts-*",
+        size: Optional[int] = None,
+        search_after: Optional[list] = None,
+    ) -> List[WazuhAlertMinimal]:
         """Query indexer matches from the specified indices.
 
         Args:
@@ -198,31 +243,10 @@ class WazuhIndexerClient:
         Returns:
             List of parsed WazuhAlertMinimal objects.
         """
-        size = size or wazuh_settings.page_size
-        body: Dict[str, Any] = {
-            "query": query,
-            "size": size,
-            "sort": [{"timestamp": "asc"}, {"_id": "asc"}],
-        }
-        if search_after:
-            body["search_after"] = search_after
-            logger.debug("Querying paginated Wazuh alerts page after: %s", search_after)
-        else:
-            logger.debug("Querying initial page of Wazuh alerts")
-
-        if isinstance(indices, list):
-            index_path = ",".join(indices)
-        else:
-            index_path = indices
-
+        index_path = ",".join(indices) if isinstance(indices, list) else indices
         logger.info("Querying Wazuh alerts from indices: %s", index_path)
-        response = self._request("POST", f"/{index_path}/_search", json=body)
 
-        try:
-            data = response.json()
-            hits = data.get("hits", {}).get("hits", [])
-        except ValueError as exc:
-            raise WazuhAPIError("Malformed JSON response from Indexer search.") from exc
+        hits = self._execute_search(query, indices, size, search_after)
 
         alerts = []
         for hit in hits:
@@ -262,9 +286,6 @@ class WazuhIndexerClient:
         (needed by WazuhAlertNormalizer) and the ``sort`` values from each hit
         (needed to build the search_after anchor for the next page).
 
-        The caller is responsible for extracting ``hit['_source']`` for
-        normalization and ``hit['sort']`` for checkpoint advancement.
-
         Args:
             query: OpenSearch query DSL dictionary.
             indices: Index or list of indices to query.
@@ -274,27 +295,10 @@ class WazuhIndexerClient:
         Returns:
             List of raw hit dicts, each containing '_id', '_source', and 'sort'.
         """
-        size = size or wazuh_settings.page_size
-        body: Dict[str, Any] = {
-            "query": query,
-            "size": size,
-            "sort": [{"timestamp": "asc"}, {"_id": "asc"}],
-        }
-        if search_after:
-            body["search_after"] = search_after
-            logger.debug("search_alerts_raw: paginating after anchor: %s", search_after)
-        else:
-            logger.debug("search_alerts_raw: fetching first page")
-
         index_path = ",".join(indices) if isinstance(indices, list) else indices
-        logger.debug("search_alerts_raw: querying index=%s size=%d", index_path, size)
+        logger.debug("search_alerts_raw: querying index=%s", index_path)
 
-        response = self._request("POST", f"/{index_path}/_search", json=body)
-        try:
-            data = response.json()
-            hits = data.get("hits", {}).get("hits", [])
-        except ValueError as exc:
-            raise WazuhAPIError("Malformed JSON response from Indexer search.") from exc
+        hits = self._execute_search(query, indices, size, search_after)
 
         # Inject _id into _source so the normalizer can read it as a fallback identifier
         result: List[Dict[str, Any]] = []

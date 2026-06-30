@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v0.9.0`** — Epic 9 complete (REST API Layer). Tag `v0.9.0` applied. v0.9.0 Stabilization Complete.
+**`v1.1.0`** — Epic 11 complete (Wazuh Integration). Tag `v1.1.0` applied.
 
 ---
 
@@ -46,46 +46,33 @@ Raw Alert
 | 8 | EvidenceItem Schema Enforcement | ✅ COMPLETE |
 | 9 | REST API Layer | ✅ COMPLETE |
 | 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
+| 11 | Wazuh Integration | ✅ COMPLETE |
 
 ---
 
-## What Was Done In The Last Session (2026-06-27)
+## What Was Done In The Last Session (2026-06-30)
 
-- **Epic 11 Wazuh Integration — Phase B1 Alert Retrieval & Phase B1.5 Live Validation and Refinement.**
-  - Implemented `WazuhIndexerClient` query execution, index discovery, and pagination with `search_after`.
-  - Created live validation suite `validate_b1_live.py` and resolved credential audit pathways.
-  - Refined unit test `test_client_get_alert_indices_success` to accurately represent realistic OpenSearch index pattern filtering by removing `.kibana_1`.
-  - Added safe, pagination-related debug logging in `search_alerts()` to log pagination transitions without exposing query bodies or credentials.
-  - Verified 213/213 backend tests passing with no regressions.
-- **Epic 11 Wazuh Integration — Phase B2 Alert Normalization.**
-  - Created `WazuhAlertNormalizer` in `backend/app/integrations/wazuh/normalizer.py` to parse raw alerts into type-safe `EvidenceItem` Pydantic models.
-  - Implemented strict validation checks for `id`/`_id`, `rule.id`, and `timestamp` (ISO 8601 formatting).
-  - Resolved string-to-UUID translation using a deterministic `uuid.uuid5` namespace fallback to preserve provenance.
-  - Preserved original rule IDs, raw alert IDs, and the full raw alert payload inside the `data` dictionary field.
-  - Wrote a comprehensive unit test suite in `backend/app/tests/integrations/test_wazuh_normalizer.py` with 10 passing tests.
-  - Verified 223/223 backend tests passing with no regressions.
-- **Epic 11 Wazuh Integration — Phase C Stateful Polling & Checkpointing.**
-  - Implemented `CheckpointStore` for POSIX-atomic search_after anchor serialization in JSON format.
-  - Implemented `WazuhPoller` to execute exactly one poll cycle, normalize raw alerts, invoke caller-supplied ingestion hooks, and advance the checkpoint per page to guarantee at-least-once delivery semantics.
-  - Implemented `PollScheduler` to control polling intervals, manage thread background daemon lifecycles, and handle exponential backoff and fatal authorization error conditions.
-  - Extended centralized configuration with `WAZUH_ENABLED`, `WAZUH_POLL_INTERVAL`, and `WAZUH_CHECKPOINT_FILE`.
-  - Created a robust test suite covering CheckpointStore, WazuhPoller, and PollScheduler, and verified all 279 backend tests pass.
+**Epic 11 Phase D.2 — Runtime Integration & E2E Verification (Complete)**
+
+All tasks for Epic 11 are completed and verified:
+
+1. **FastAPI Lifespan Integration** — Integrated background `PollScheduler` into FastAPI lifespan, ensuring the background scheduler starts up only if `WAZUH_ENABLED` is true, and stops cleanly during application shutdown.
+2. **Wazuh Health Monitoring Endpoint** — Exposed public, unauthenticated `/health/wazuh` endpoint displaying poll status (active/disabled), run count, error messages, and last execution details, matching spec.
+3. **E2E Integration Test Stabilization** — Stabilized `test_wazuh_scheduler_lifecycle_and_health` by replacing finite mock side-effects with a robust cycling generator (`itertools.cycle`), preventing premature `StopIteration` test failures.
+4. **Enhanced Poller Observability** — Upgraded polling loop exception handling inside `WazuhPoller.poll` from generic error logging to using `logger.exception()` to capture full tracebacks of unexpected errors.
+5. **Documentation Reconciliation** — Updated all architectural documents including `roadmap.md`, `project_state.md`, and the epic document `docs/epics/epic_11_wazuh_integration.md`.
+
+**Test results:** 288 tests passed. Zero failures.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Phase D Wazuh Ingestion Service Integration
-- Integrate `PollScheduler` with backend application startup and shutdown lifecycle event hooks.
-- Implement distributed locking (e.g. Redis or file-based lock) to ensure only one replica runs the background poller in containerized deployments.
-- Expose administrative endpoints to retrieve last poll status, trigger manual polls, or reset checkpoints.
-
-### Priority 2 — Remaining Post-Epic 10 Cleanup
+### Priority 1 — Frontend API Key Alignment & Project Cleanup
 - Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
 - Untrack and purge `backend/pytest_output.txt` from history.
-- Clean up datetime.utcnow() deprecation warnings in the test suite.
+- Clean up `datetime.utcnow()` deprecation warnings in the test suite.
 - Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
-
 
 
 ## Architecture Rules (Non-Negotiable)
@@ -175,4 +162,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-27*
+*Last updated: 2026-06-30*

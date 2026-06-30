@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     WAZUH_ENABLED: bool = False
     WAZUH_POLL_INTERVAL: float = 30.0          # seconds between poll cycles
     WAZUH_CHECKPOINT_FILE: str = "/tmp/aranetra_wazuh_checkpoint.json"
+    WAZUH_LOCK_FILE: str = "/tmp/aranetra_wazuh_poller.lock"
 
     @model_validator(mode="after")
     def _enforce_production_constraints(self) -> "Settings":

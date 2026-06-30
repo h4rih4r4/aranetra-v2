@@ -16,6 +16,7 @@ from app.integrations.wazuh.models import HealthStatus, WazuhAlertMinimal
 from app.integrations.wazuh.normalizer import WazuhAlertNormalizer
 from app.integrations.wazuh.poller import PollResult, WazuhPoller
 from app.integrations.wazuh.scheduler import PollScheduler
+from app.integrations.wazuh.service import WazuhIngestionService
 
 __all__ = [
     "CheckpointStore",
@@ -24,6 +25,7 @@ __all__ = [
     "WazuhPoller",
     "PollResult",
     "PollScheduler",
+    "WazuhIngestionService",
     "HealthStatus",
     "WazuhAlertMinimal",
     "WazuhError",

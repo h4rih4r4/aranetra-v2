@@ -72,6 +72,26 @@ class TimelineEngine:
         persisted = self._persister.persist(clusters, db_session)
         return self._assembler.assemble(persisted)
 
+    def persist_evidence(
+        self,
+        clusters: List[EvidenceCluster],
+        db_session: Session,
+    ) -> List[PersistedEvidence]:
+        """Persist evidence from correlation clusters without assembling a timeline.
+
+        Used by the appended-investigation branch of WazuhIngestionService, where
+        persistence must happen separately from timeline reconstruction.
+
+        Args:
+            clusters:   Output of CorrelationEngine.run().
+            db_session: Active SQLAlchemy Session. Caller owns lifecycle.
+
+        Returns:
+            List of PersistedEvidence with DB-assigned PKs populated.
+        """
+        return self._persister.persist(clusters, db_session)
+
+
     def rebuild_story_timeline(
         self,
         story_id: UUID,
