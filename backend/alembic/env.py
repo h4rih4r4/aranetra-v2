@@ -38,7 +38,8 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    import os
+    url = os.environ.get("ARANETRA_DATABASE_URL") or config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -57,11 +58,18 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    import os
+    config_section = config.get_section(config.config_ini_section, {})
+    db_url = os.environ.get("ARANETRA_DATABASE_URL")
+    if db_url:
+        config_section["sqlalchemy.url"] = db_url
+
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        config_section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+
 
     with connectable.connect() as connection:
         context.configure(

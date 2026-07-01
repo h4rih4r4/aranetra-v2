@@ -13,6 +13,18 @@ VALID_API_KEY = "aranetra-test-api-key"
 
 
 
+from app.api.deps import require_system, require_analyst
+from app.models.user import User, UserRole
+
+dummy_system_user = User(id=uuid.uuid4(), username="sys", role=UserRole.system)
+dummy_analyst_user = User(id=uuid.uuid4(), username="ana", role=UserRole.analyst)
+
+def _override_require_system():
+    return dummy_system_user
+
+def _override_require_analyst():
+    return dummy_analyst_user
+
 def _override_get_db():
     """Override get_db to return a mock session to avoid connection errors."""
     from unittest.mock import MagicMock
@@ -20,6 +32,7 @@ def _override_get_db():
 
 
 def test_successful_post():
+    app.dependency_overrides[require_system] = _override_require_system
     """Test successful POST with valid API key and mocked service."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -43,6 +56,7 @@ def test_successful_post():
 
 
 def test_empty_extractor_output():
+    app.dependency_overrides[require_system] = _override_require_system
     """Test that empty extractor output still returns 201 (service handles it)."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -64,6 +78,7 @@ def test_empty_extractor_output():
 
 
 def test_rollback_behavior():
+    app.dependency_overrides[require_system] = _override_require_system
     """Test that if service raises an exception, the API returns 500."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -83,6 +98,7 @@ def test_rollback_behavior():
 
 
 def test_provenance_stripping():
+    app.dependency_overrides[require_system] = _override_require_system
     """Test that client-supplied source_alert_id is ignored (not used for provenance)."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -116,6 +132,7 @@ def test_provenance_stripping():
 
 def test_successful_get():
     """Test successful GET with valid API key and mocked service."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from unittest.mock import MagicMock
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -150,6 +167,8 @@ def test_successful_get():
 
 
 def test_get_unauthorized():
+    app.dependency_overrides.pop(require_analyst, None)
+    app.dependency_overrides.pop(require_system, None)
     """Test GET returns 403 with missing or invalid API key."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -159,13 +178,13 @@ def test_get_unauthorized():
             f"/investigations/{investigation_id}",
             headers={"X-API-Key": "WRONG_KEY"},
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
 
         response = client.get(
             f"/investigations/{investigation_id}",
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
@@ -173,6 +192,7 @@ def test_get_unauthorized():
 
 def test_get_not_found():
     """Test GET returns 404 when investigation does not exist."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -192,6 +212,7 @@ def test_get_not_found():
 
 def test_successful_get_story():
     """Test successful GET story with valid API key and mocked service."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from unittest.mock import MagicMock
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -239,6 +260,8 @@ def test_successful_get_story():
 
 
 def test_get_story_unauthorized():
+    app.dependency_overrides.pop(require_analyst, None)
+    app.dependency_overrides.pop(require_system, None)
     """Test GET story returns 403 with missing or invalid API key."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -248,13 +271,13 @@ def test_get_story_unauthorized():
             f"/investigations/{investigation_id}/story",
             headers={"X-API-Key": "WRONG_KEY"},
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
 
         response = client.get(
             f"/investigations/{investigation_id}/story",
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
@@ -262,6 +285,7 @@ def test_get_story_unauthorized():
 
 def test_get_story_not_found():
     """Test GET story returns 404 when investigation does not exist."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -281,6 +305,7 @@ def test_get_story_not_found():
 
 def test_successful_get_mitre():
     """Test successful GET mitre mapping with valid API key and mocked service."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from unittest.mock import MagicMock
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -318,6 +343,8 @@ def test_successful_get_mitre():
 
 
 def test_get_mitre_unauthorized():
+    app.dependency_overrides.pop(require_analyst, None)
+    app.dependency_overrides.pop(require_system, None)
     """Test GET mitre returns 403 with missing or invalid API key."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -327,13 +354,13 @@ def test_get_mitre_unauthorized():
             f"/investigations/{investigation_id}/story/mitre",
             headers={"X-API-Key": "WRONG_KEY"},
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
 
         response = client.get(
             f"/investigations/{investigation_id}/story/mitre",
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
@@ -341,6 +368,7 @@ def test_get_mitre_unauthorized():
 
 def test_get_mitre_not_found():
     """Test GET mitre returns 404 when investigation does not exist."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -360,6 +388,7 @@ def test_get_mitre_not_found():
 
 def test_successful_get_evidence():
     """Test successful GET evidence list with valid API key."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from datetime import datetime
     from unittest.mock import MagicMock
     from app.models.evidence import EvidenceType
@@ -404,6 +433,8 @@ def test_successful_get_evidence():
 
 
 def test_get_evidence_unauthorized():
+    app.dependency_overrides.pop(require_analyst, None)
+    app.dependency_overrides.pop(require_system, None)
     """Test GET evidence returns 403 with missing or invalid API key."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -413,13 +444,13 @@ def test_get_evidence_unauthorized():
             f"/investigations/{investigation_id}/evidence",
             headers={"X-API-Key": "WRONG_KEY"},
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
 
         response = client.get(
             f"/investigations/{investigation_id}/evidence",
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
@@ -427,6 +458,7 @@ def test_get_evidence_unauthorized():
 
 def test_get_evidence_not_found():
     """Test GET evidence returns 404 when investigation does not exist."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -446,6 +478,7 @@ def test_get_evidence_not_found():
 
 def test_get_evidence_empty_list():
     """Test GET evidence returns 200 and empty list when investigation exists but has no evidence."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -465,6 +498,7 @@ def test_get_evidence_empty_list():
 
 def test_successful_get_timeline():
     """Test successful GET timeline with valid API key."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from datetime import datetime
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -514,6 +548,8 @@ def test_successful_get_timeline():
 
 
 def test_get_timeline_unauthorized():
+    app.dependency_overrides.pop(require_analyst, None)
+    app.dependency_overrides.pop(require_system, None)
     """Test GET timeline returns 403 with missing or invalid API key."""
     app.dependency_overrides[get_db] = _override_get_db
     try:
@@ -523,13 +559,13 @@ def test_get_timeline_unauthorized():
             f"/investigations/{investigation_id}/timeline",
             headers={"X-API-Key": "WRONG_KEY"},
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
 
         response = client.get(
             f"/investigations/{investigation_id}/timeline",
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert "detail" in response.json()
     finally:
         app.dependency_overrides.clear()
@@ -537,6 +573,7 @@ def test_get_timeline_unauthorized():
 
 def test_get_timeline_not_found():
     """Test GET timeline returns 404 when investigation does not exist."""
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
@@ -620,6 +657,7 @@ def test_get_timeline_ordering():
 
 
 def test_successful_get_investigations_list():
+    app.dependency_overrides[require_analyst] = _override_require_analyst
     from unittest.mock import MagicMock
     from sqlalchemy.orm import Session
     from datetime import datetime, timezone
@@ -659,8 +697,8 @@ def test_successful_get_investigations_list():
 
 def test_get_investigations_list_unauthorized():
     response = client.get("/investigations/")
-    assert response.status_code == 403
-    assert response.json() == {"detail": "Could not validate API key"}
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Not authenticated"
 
 
 def test_get_investigations_list_limit_bounds():

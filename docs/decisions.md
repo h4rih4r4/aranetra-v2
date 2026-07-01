@@ -357,3 +357,56 @@ When multiple candidates qualify, they are scored based on forensic weight (HM-0
 ### Consequences
 - **Positive:** Eliminates investigation hijacking, limits story explosion, ensures fully deterministic tie-breaking, and creates a complete audit trail.
 - **Negative:** Sub-second collisions resolve to arbitrary but deterministic UUID assignments, and candidate discovery depends on database index performance for matching fields.
+
+---
+
+## ADR-013 — Role-Based Access Control (RBAC) and Token-Based Authentication
+
+**Date:** 2026-06-30  
+**Status:** PROPOSED
+
+### Context
+Aranetra v1.1.0 uses a single shared static `X-API-Key` for REST API authentication, and lacks authorization checks. Anyone with the API key has full permissions. In a production SOC platform, all actions must be attributed to specific users, and access must respect the principle of least privilege. Furthermore, the database already defines `actor_type_enum` ('system', 'analyst', 'manager'), which needs to be enforced at the API layer.
+
+### Decision
+1. **User Identity & Storage:** Introduce a `users` table storing `id` (UUID), `username` (unique), `password_hash` (argon2 or bcrypt), `role` (`system`, `analyst`, `manager`), and lifecycle flags.
+2. **Token-Based Auth:** Replace the static `X-API-Key` with OAuth2 Password Flow. The `/auth/token` endpoint will issue short-lived JWT access tokens (15-minute expiry) and database-persisted refresh tokens.
+3. **Role-Based Access Control (RBAC):** FastAPI security dependencies will parse user identities and roles:
+   - `system` role: Permitted to call ingestion (`POST /investigations`) and poller endpoints.
+   - `analyst` role: Permitted to read, triage, assign, and query investigations.
+   - `manager` role: Permitted to execute high-privilege lifecycle changes (e.g., closed, mitigated, false_positive states) and manage system users.
+4. **Audit Attribution:** Record the user's `username` or `id` in the `actor_id` column of `InvestigationStateTransition` and audit logs.
+
+### Consequences
+- **Positive:** Full non-repudiation and compliance. Individual actions are signed by user identity.
+- **Positive:** Aligns API logic with existing database schemas (`actor_type_enum`).
+- **Negative:** Adds complexity to the database (user tables, refresh token tables) and frontend (auth state, login views, token refresh handlers).
+
+---
+
+## ADR-014 — Rate Limiting and Operational Hardening
+
+**Date:** 2026-06-30  
+**Status:** PROPOSED
+
+### Context
+The current application configuration has defaults that are unsafe for production, exposes raw stack trace dumps during uncaught database/internal failures, lacks secure HTTP response headers, and has no rate limiting.
+
+### Decision
+1. **Rate Limiting:** Implement token-bucket rate limiting (using `slowapi`) targeting sensitive endpoints:
+   - `/auth/token` (login): Strict limit (e.g., 5 requests per minute per IP).
+   - `POST /investigations` (ingestion): Rate-limited to prevent pipeline/LLM exhaustion.
+2. **Secure Headers Middleware:** Add secure HTTP headers on all API responses:
+   - `Content-Security-Policy` (CSP)
+   - `Strict-Transport-Security` (HSTS)
+   - `X-Content-Type-Options: nosniff`
+   - `X-Frame-Options: DENY`
+   - `Referrer-Policy: strict-origin-when-cross-origin`
+3. **Global Exception Boundary:** Implement a custom global exception handler middleware in FastAPI. Any uncaught engine or database exception is intercepted, logged with its full traceback, and returned as a sanitized RFC 7807 problem details JSON payload, preventing information disclosure.
+4. **Secure Configuration Constraints:** In production, the settings validator must reject `WAZUH_CHECKPOINT_FILE` and `WAZUH_LOCK_FILE` if they point to the ephemeral `/tmp` directory. They must point to secure, persistent directories.
+
+### Consequences
+- **Positive:** Protects the platform from denial-of-service, data tampering, and information leakage.
+- **Positive:** Enhances deployment robustness in containerized/orchestrated environments.
+- **Negative:** Rate limiting introduces memory/state tracking overhead (e.g., memory cache or Redis dependency).
+

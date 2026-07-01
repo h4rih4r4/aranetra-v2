@@ -1,10 +1,19 @@
+"""Aranetra FastAPI application factory.
+
+Epic 12 additions (ADR-014):
+- SecurityHeadersMiddleware on every response.
+- GlobalExceptionBoundaryMiddleware catching all unhandled exceptions.
+- auth_router (/auth/*) and users_router (/users/*) registered.
+"""
+
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import health_router, investigations_router
+from app.api.middleware import GlobalExceptionBoundaryMiddleware, SecurityHeadersMiddleware
+from app.api.routers import auth_router, health_router, investigations_router, users_router
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -60,8 +69,11 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Aranetra API", version="0.9.1", lifespan=lifespan)
-    
+    app = FastAPI(title="Aranetra API", version="1.2.0", lifespan=lifespan)
+
+    # ── Middleware stack (outermost first) ────────────────────────────────
+    # Note: Starlette applies middleware in reverse-registration order;
+    # GlobalExceptionBoundary must be added last so it wraps everything.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
@@ -69,11 +81,16 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(GlobalExceptionBoundaryMiddleware)
 
+    # ── Routers ───────────────────────────────────────────────────────────
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(users_router)
     app.include_router(investigations_router)
+
     return app
 
 
 app = create_app()
-

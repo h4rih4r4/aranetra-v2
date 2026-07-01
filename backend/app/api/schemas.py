@@ -154,3 +154,36 @@ class PollResultSchema(BaseModel):
 class WazuhHealthResponse(StatusResponse):
     scheduler_running: bool = Field(..., description="Whether the background polling thread is currently alive.")
     last_poll_result: PollResultSchema | None = Field(None, description="Summary of the last completed poll cycle.")
+
+
+from app.models.user import UserRole
+
+class UserCreate(BaseModel):
+    username: str = Field(..., description="Unique username.")
+    password: str = Field(..., description="Plaintext password.")
+    role: UserRole = Field(..., description="Role of the user.")
+
+class UserRead(BaseModel):
+    id: UUID
+    username: str
+    role: UserRole
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+class UserUpdate(BaseModel):
+    password: str | None = Field(None, description="New password if updating.")
+    role: UserRole | None = Field(None, description="New role if updating.")
+    is_active: bool | None = Field(None, description="New active status if updating.")
+
+class Token(BaseModel):
+    access_token: str = Field(..., description="JWT access token.")
+    token_type: str = Field("bearer", description="Token type, always bearer.")
+    refresh_token: str = Field(..., description="Cryptographically secure refresh token.")
+
+class TokenPayload(BaseModel):
+    sub: str | None = Field(None, description="Subject (user ID).")
+    role: str | None = Field(None, description="User role.")
+    username: str | None = Field(None, description="Username.")

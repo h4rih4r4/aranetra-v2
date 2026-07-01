@@ -22,3 +22,9 @@ from .investigation_audit import (
     InvestigationOwnershipAssignment,
     InvestigationStateTransition,
 )
+
+from .user import (
+    User,
+    UserRole,
+    RefreshToken,
+)

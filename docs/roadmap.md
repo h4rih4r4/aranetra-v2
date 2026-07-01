@@ -116,3 +116,11 @@ Design → Implementation → Testing → Review → Documentation → Tag
 **Version:** `v1.1.0`  
 **Epic Document:** `docs/epics/epic_11_wazuh_integration.md`  
 **Summary:** Integrated Wazuh Indexer with the Aranetra investigation pipeline. Implemented query execution with search_after pagination, WazuhAlertNormalizer parser mapping to EvidenceItem, file-backed CheckpointStore, single-cycle WazuhPoller, background PollScheduler, and FastAPI lifespan integration with public health status tracking. Fully tested with unit and E2E integration suites.
+
+---
+
+### Epic 12 — Platform Security & Operational Hardening
+**Status:** ✅ COMPLETE  
+**Version:** `v1.2.0`  
+**Epic Document:** `docs/epics/epic_12_platform_security_operational_hardening.md`  
+**Summary:** Transitioned Aranetra from a laboratory prototype to a production-hardened SOC platform. Implemented OAuth2/JWT token authentication, Role-Based Access Control (RBAC) with `system`, `analyst`, and `manager` roles, structured JSON audit logging, database-backed state transitions, security headers, global exception boundary handlers, rate limiting, and secure persistent configuration verification.

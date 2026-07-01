@@ -63,21 +63,79 @@ class Settings(BaseSettings):
     WAZUH_CHECKPOINT_FILE: str = "/tmp/aranetra_wazuh_checkpoint.json"
     WAZUH_LOCK_FILE: str = "/tmp/aranetra_wazuh_poller.lock"
 
+    # Epic 12 — Platform Security & Hardening Settings
+    JWT_SECRET_KEY: str = "aranetra-dev-jwt-secret-do-not-use-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    DATABASE_POOL_SIZE: int = 10
+    DATABASE_MAX_OVERFLOW: int = 5
+    DATABASE_POOL_RECYCLE: int = 1800
+
     @model_validator(mode="after")
     def _enforce_production_constraints(self) -> "Settings":
-        """Fail fast if production is missing required secrets."""
+        """Fail fast if production/configuration is missing required secrets or uses insecure settings."""
+        # Check invalid JWT config in all environments to prevent configuration bugs
+        if not self.JWT_SECRET_KEY:
+            raise ValueError("JWT_SECRET_KEY must be a non-empty string.")
+        if not self.JWT_ALGORITHM:
+            raise ValueError("JWT_ALGORITHM must be a non-empty string.")
+        if self.ACCESS_TOKEN_EXPIRE_MINUTES <= 0:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be greater than 0.")
+        if self.REFRESH_TOKEN_EXPIRE_DAYS <= 0:
+            raise ValueError("REFRESH_TOKEN_EXPIRE_DAYS must be greater than 0.")
+
         if self.ENV == "production":
+            # 1. API key checks
             if not self.API_KEY or self.API_KEY == DEFAULT_DEV_API_KEY:
                 raise ValueError(
                     "CRITICAL: Application startup failed. "
                     "ARANETRA_API_KEY must be set in production "
                     "and cannot equal DEFAULT_DEV_API_KEY."
                 )
+            
+            # 2. JWT Secret Key checks
+            if self.JWT_SECRET_KEY == "aranetra-dev-jwt-secret-do-not-use-in-production":
+                raise ValueError(
+                    "CRITICAL: Application startup failed. "
+                    "ARANETRA_JWT_SECRET_KEY must be set to a secure secret in production "
+                    "and cannot equal the development default."
+                )
+            
+            # 3. Database Pool Size checks
+            if self.DATABASE_POOL_SIZE < 20:
+                raise ValueError(
+                    "CRITICAL: Application startup failed. "
+                    "ARANETRA_DATABASE_POOL_SIZE must be >= 20 in production."
+                )
+
+            # 4. Checkpoint & Lock file checks in production
+            def is_in_tmp(path: str) -> bool:
+                try:
+                    import os
+                    resolved = os.path.abspath(path)
+                    return resolved == "/tmp" or resolved.startswith("/tmp/") or resolved == "/private/tmp" or resolved.startswith("/private/tmp/")
+                except Exception:
+                    return False
+
+            if is_in_tmp(self.WAZUH_CHECKPOINT_FILE):
+                raise ValueError(
+                    "CRITICAL: Application startup failed. "
+                    "WAZUH_CHECKPOINT_FILE cannot point to ephemeral /tmp directory in production."
+                )
+            if is_in_tmp(self.WAZUH_LOCK_FILE):
+                raise ValueError(
+                    "CRITICAL: Application startup failed. "
+                    "WAZUH_LOCK_FILE cannot point to ephemeral /tmp directory in production."
+                )
+
             # Production should not run with debug enabled by default.
             # Explicitly allow override via ARANETRA_DEBUG=true if needed.
-            if self.DEBUG is True and self.ENV == "production":
+            if self.DEBUG is True:
                 object.__setattr__(self, "DEBUG", False)
         return self
+
 
 
 settings = Settings()
