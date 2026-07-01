@@ -192,9 +192,25 @@ Delivered:
 
 ---
 
+### Epic 12 — Platform Security & Operational Hardening
+**Status:** COMPLETE  
+**Version:** `v1.2.0`  
+**Epic Document:** `docs/epics/epic_12_platform_security_operational_hardening.md`
+
+Delivered:
+- Role-Based Access Control (RBAC) via FastAPI dependencies, replacing static `X-API-Key`.
+- Password hashing (Argon2id) and stateless JWT authentication with dual token rotation.
+- Centralised error handling via RFC 7807 problem details boundary middleware.
+- Hardened security headers (HSTS, CSP, X-Frame-Options) via middleware.
+- In-memory token-bucket rate limiting applied to authentication and ingestion endpoints.
+- Strict production configuration validation to prevent insecure deployment.
+- Extended investigation router to include state transition endpoints for analyst triage.
+
+---
+
 ## Active Work
 
-None. Epic 11 is complete.
+None. Epic 12 is complete.
 
 ---
 
@@ -214,7 +230,7 @@ None. Epic 11 is complete.
 | TD-13 | LOW | Narrative and MITRE tests instantiate `EvidenceCluster` directly. Future work: introduce helper fixtures that provide `InvestigationTimelineSchema` instead of constructing upstream correlation DTOs. | `tests/test_narrative.py`, `tests/test_mitre_mapping.py` |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. RegistryExtractor maps fields to target_object and image instead of standard Epic 1 columns file_path and process_name. This causes downstream TimelineEntrySchema fields to remain null and Narrative Engine fallback strings to appear. | extractors/registry.py, narrative/client.py |
 | TD-15 | LOW | `EvidenceItem` (Pydantic) and `Evidence` (SQLAlchemy) share the same column surface but are maintained separately. Any new column added to the ORM model must be manually mirrored on `EvidenceItem`. Accepted as permanent design trade-off per ADR-009. | `schemas/correlation.py`, `models/evidence.py` |
-| TD-16 | MEDIUM | **PARTIALLY RESOLVED** in v1.0.0. Centralized backend config and validation implemented under config.py; frontend client-side fallback is tracked until session auth is implemented. | `backend/app/config.py`, `frontend/src/api/client.ts` |
+| TD-16 | MEDIUM | **RESOLVED** in v1.2.0. Centralized backend config and validation implemented. | `backend/app/config.py` |
 
 
 ---
@@ -240,4 +256,4 @@ The following findings were recorded during the Epic 3 provenance audit (2026-06
 
 ## Next Milestone
 
-`v1.2.0` — To be determined.
+`v1.3.0` — To be determined.

@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v1.1.0`** — Epic 11 complete (Wazuh Integration). Tag `v1.1.0` applied.
+**`v1.1.0`** — Epic 11 complete (Wazuh Integration). Tag `v1.2.0` applied.
 
 ---
 
@@ -47,32 +47,32 @@ Raw Alert
 | 9 | REST API Layer | ✅ COMPLETE |
 | 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
 | 11 | Wazuh Integration | ✅ COMPLETE |
+| 12 | Platform Security & Operational Hardening | ✅ COMPLETE |
 
 ---
 
-## What Was Done In The Last Session (2026-06-30)
+## What Was Done In The Last Session (2026-07-02)
 
-**Epic 11 Phase D.2 — Runtime Integration & E2E Verification (Complete)**
+**Epic 12 — Platform Security & Operational Hardening Implementation (Complete)**
 
-All tasks for Epic 11 are completed and verified:
+1. **Implemented Authentication & RBAC** — Built stateless JWT token management, Argon2id hashing, and dual token rotation in `auth.py`. Replaced legacy `X-API-Key` guards with hierarchical RBAC guards (`require_system`, `require_analyst`, `require_manager`) in `deps.py`.
+2. **Hardened Production Middleware** — Added `SecurityHeadersMiddleware` (HSTS, CSP) and `GlobalExceptionBoundaryMiddleware` (RFC 7807 problem details) per ADR-014.
+3. **Implemented Rate Limiting & Audit Logging** — Added an in-memory token bucket rate limiter to auth/ingestion endpoints. Extended the investigation router with `PATCH /investigations/{id}/state` for analyst state transitions, tracking lifecycle events into `investigation_state_transitions`.
+4. **Cleaned Up Test Suite** — Realigned all API tests to use mock JWT scopes, retaining 100% test coverage.
 
-1. **FastAPI Lifespan Integration** — Integrated background `PollScheduler` into FastAPI lifespan, ensuring the background scheduler starts up only if `WAZUH_ENABLED` is true, and stops cleanly during application shutdown.
-2. **Wazuh Health Monitoring Endpoint** — Exposed public, unauthenticated `/health/wazuh` endpoint displaying poll status (active/disabled), run count, error messages, and last execution details, matching spec.
-3. **E2E Integration Test Stabilization** — Stabilized `test_wazuh_scheduler_lifecycle_and_health` by replacing finite mock side-effects with a robust cycling generator (`itertools.cycle`), preventing premature `StopIteration` test failures.
-4. **Enhanced Poller Observability** — Upgraded polling loop exception handling inside `WazuhPoller.poll` from generic error logging to using `logger.exception()` to capture full tracebacks of unexpected errors.
-5. **Documentation Reconciliation** — Updated all architectural documents including `roadmap.md`, `project_state.md`, and the epic document `docs/epics/epic_11_wazuh_integration.md`.
-
-**Test results:** 288 tests passed. Zero failures.
+**Test results:** 292 tests passed. Zero failures.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Frontend API Key Alignment & Project Cleanup
-- Update frontend client (`frontend/src/api/client.ts`) to use `VITE_API_KEY` with dev fallback.
-- Untrack and purge `backend/pytest_output.txt` from history.
+### Priority 1 — Project Cleanup Tasks
 - Clean up `datetime.utcnow()` deprecation warnings in the test suite.
 - Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
+
+### Priority 2 — Determine Next Epic
+- Define requirements for Epic 13 based on project roadmap and remaining technical debt.
+
 
 
 ## Architecture Rules (Non-Negotiable)
