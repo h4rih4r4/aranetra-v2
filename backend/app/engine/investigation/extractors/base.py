@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import dateutil.parser
 from app.models.evidence import EvidenceType
 
@@ -36,11 +36,11 @@ class BaseExtractor(ABC):
         """Extracts and parses the timestamp."""
         ts_str = alert.get("timestamp")
         if not ts_str:
-            return datetime.utcnow()
+            return datetime.now(timezone.utc)
         try:
             return dateutil.parser.isoparse(ts_str)
         except ValueError:
-            return datetime.utcnow()
+            return datetime.now(timezone.utc)
 
     def _extract_host_id(self, alert: Dict[str, Any]) -> Optional[str]:
         return alert.get("agent", {}).get("id") or alert.get("agent", {}).get("name")

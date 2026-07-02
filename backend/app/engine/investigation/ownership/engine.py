@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 from uuid import UUID
 
@@ -40,7 +40,7 @@ class OwnershipEngine:
         Returns an OwnershipDecision structure indicating whether the cluster
         should be appended to an existing investigation or if a new one is required.
         """
-        cutoff = datetime.utcnow() - timedelta(hours=self.correlation_window_hours)
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=self.correlation_window_hours)
 
         # Stage 1: Candidate Discovery
         # Retrieve all active/investigating stories within the window to populate candidate_story_ids

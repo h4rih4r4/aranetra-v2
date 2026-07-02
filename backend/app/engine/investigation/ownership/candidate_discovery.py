@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from sqlalchemy import or_
@@ -39,7 +39,7 @@ class CandidateDiscovery:
         - share at least one dimension (host_id, user_id, ip_address, hash)
           with any evidence item in the cluster.
         """
-        cutoff = datetime.utcnow() - timedelta(
+        cutoff = datetime.now(timezone.utc) - timedelta(
             hours=self.correlation_window_hours
         )
 

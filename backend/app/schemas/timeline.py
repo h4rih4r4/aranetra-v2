@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, NamedTuple, Optional
 
 from pydantic import BaseModel, Field
@@ -42,7 +42,7 @@ class InvestigationTimelineSchema(BaseModel):
         default_factory=lambda: str(uuid.uuid4()),
         description="UUID generated at assembly time.",
     )
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     entry_count: int = Field(..., ge=0)
     entries: List[TimelineEntrySchema]
 
