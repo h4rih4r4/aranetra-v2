@@ -424,64 +424,22 @@ class TestMitreMapperIntegration:
     They are skipped in standard CI unless the integration marker is selected.
     """
 
-    @pytest.fixture(autouse=True)
-    def db_session(self):
-        """Provide a real SQLAlchemy session, rolled back after each test."""
-        from sqlalchemy import create_engine
-        from sqlalchemy.orm import sessionmaker
-
-        TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
-        engine = create_engine(TEST_DATABASE_URL)
-        SessionLocal = sessionmaker(bind=engine)
-        session = SessionLocal()
-        yield session
-        session.rollback()
-        session.close()
-
     def _setup_story_with_evidence(
-        self, db_session, evidence_config: List[tuple[str, dict]]
+        self, db_session, make_timeline_schema, evidence_config: List[tuple[str, dict]]
     ) -> AttackStory:
-        """Insert evidence rows, create a story, add StoryEvidence, flush."""
-        from datetime import datetime, timezone
-        from app.models.stubs import Alert
-
-        from app.engine.investigation.timeline.persister import EvidencePersister
+        """Insert evidence rows directly, create a story, add StoryEvidence, flush."""
         from app.models.attack_story import AttackStory, StoryEvidence, StoryStatus
-        from app.schemas.correlation import CorrelationType, EvidenceCluster, EvidenceItem
 
-        now = datetime.now(timezone.utc)
-        alert_id = uuid.uuid4()
-        alert = Alert(id=alert_id, raw_data={})
-        db_session.add(alert)
-        db_session.flush()
-
-        evidence_dicts = []
+        # Prepare entries configuration for make_timeline_schema
+        entries_cfg = []
         for type_str, data in evidence_config:
-            evidence_dicts.append({
-                "source_alert_id": alert_id,
+            entries_cfg.append({
                 "type": type_str,
-                "timestamp": now,
-                "host_id": "host-1",
-                "user_id": "user-1",
-                "process_name": None,
-                "ip_address": None,
-                "file_path": None,
-                "hash": None,
                 "data": data,
             })
 
-        # Persist evidence via EvidencePersister
-        clusters = [
-            EvidenceCluster.create(
-                CorrelationType.HOST,
-                "host-1",
-                [EvidenceItem(**ev_dict)],
-            )
-            for ev_dict in evidence_dicts
-        ]
-        persister = EvidencePersister()
-        results = persister.persist(clusters, db_session)
-        db_session.flush()
+        # Generate timeline schema and persist evidence rows directly to the database
+        timeline = make_timeline_schema(entries_cfg, db_session=db_session)
 
         # Create a story
         story = AttackStory(
@@ -496,10 +454,10 @@ class TestMitreMapperIntegration:
         db_session.flush()
 
         # Add StoryEvidence rows
-        for i, result in enumerate(results):
+        for i, entry in enumerate(timeline.entries):
             se = StoryEvidence(
                 story_id=story.id,
-                evidence_id=result.evidence_id,
+                evidence_id=entry.evidence_id,
                 sequence_order=i + 1,
             )
             db_session.add(se)
@@ -507,13 +465,13 @@ class TestMitreMapperIntegration:
 
         return story
 
-    def test_mapper_integration_full_pipeline(self, db_session):
+    def test_mapper_integration_full_pipeline(self, db_session, make_timeline_schema):
         """NarrativeEngine.build() → MitreMapper.map_story() → commit → verify."""
         story = self._setup_story_with_evidence(
             db_session,
+            make_timeline_schema,
             [
                 ("process", {"command_line": "powershell -EncodedCommand X"}),
-                ("process", {"command_line": "powershell -help"}),
                 ("file", {}),
             ],
         )
@@ -523,12 +481,7 @@ class TestMitreMapperIntegration:
 
         assert len(mappings) >= 1
 
-        # NOTE on deduplication: Ev1 and Ev2 share the same dedup key
-        # (source_alert_id, type="process", timestamp, host_id="host-1"),
-        # so EvidencePersister collapses them into one Evidence row.
-        # Actual persisted StoryEvidence rows = 2 (one process, one file).
-        #
-        # The surviving process evidence matches:
+        # The process evidence matches:
         #   T1059.001  (command_line contains "powershell") → 1 of 2
         #   T1059      (any process, no condition)          → 1 of 2
         # The file evidence matches:
@@ -557,12 +510,13 @@ class TestMitreMapperIntegration:
             assert row.story_id == story.id
             assert len(row.evidence_ids) > 0
 
-    def test_mapper_integration_rollback_on_failure(self, db_session):
+    def test_mapper_integration_rollback_on_failure(self, db_session, make_timeline_schema):
         """Mapping failure → session rolled back → no rows; story also rolled back."""
         from unittest.mock import patch
 
         story = self._setup_story_with_evidence(
             db_session,
+            make_timeline_schema,
             [("process", {})],
         )
 

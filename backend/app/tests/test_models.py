@@ -1,3 +1,4 @@
+import os
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -8,13 +9,15 @@ from app.models.explainability import StoryReasoning
 from app.models.stubs import Alert, Incident
 from datetime import datetime, timezone
 
-# For these tests, we assume a Postgres database is available.
-# In a real CI pipeline, this would be spun up via docker-compose.
-TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
+# Mark all tests in this file as integration tests
+pytestmark = pytest.mark.integration
 
 @pytest.fixture(scope="module")
 def engine():
-    engine = create_engine(TEST_DATABASE_URL)
+    db_url = os.getenv("TEST_DATABASE_URL")
+    if not db_url:
+        pytest.skip("TEST_DATABASE_URL environment variable is not defined. Skipping database model tests.")
+    engine = create_engine(db_url)
     # Note: normally we would call Base.metadata.create_all(engine)
     # but since this relies on ENUMs and ARRAYs specific to Postgres, 
     # it is best to run alembic migrations in CI. For this stub, we just yield the engine.

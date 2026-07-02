@@ -526,63 +526,20 @@ class TestNarrativeEngineIntegration:
     They are skipped in standard CI unless the integration marker is selected.
     """
 
-    @pytest.fixture(autouse=True)
-    def db_session(self):
-        """Provide a real SQLAlchemy session, rolled back after each test."""
-        from sqlalchemy import create_engine
-        from sqlalchemy.orm import sessionmaker
-
-        TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
-        engine = create_engine(TEST_DATABASE_URL)
-        SessionLocal = sessionmaker(bind=engine)
-        session = SessionLocal()
-        yield session
-        session.rollback()
-        session.close()
-
-    def _setup_evidence(self, db_session) -> InvestigationTimelineSchema:
+    def _setup_evidence(self, db_session, make_timeline_schema) -> InvestigationTimelineSchema:
         """Insert a single evidence row and return a matching timeline."""
-        from app.engine.investigation.timeline.persister import EvidencePersister
-        from app.schemas.correlation import CorrelationType, EvidenceCluster, EvidenceItem
-        from app.models.stubs import Alert
-
-        alert_id = uuid.uuid4()
-        alert = Alert(id=alert_id, raw_data={})
-        db_session.add(alert)
-        db_session.flush()
-
-        ev_dict = {
-            "source_alert_id": alert_id,
+        entries_cfg = [{
             "type": EvidenceType.process,
             "timestamp": NOW,
             "host_id": "host-1",
             "user_id": "user-1",
             "process_name": "cmd.exe",
-            "ip_address": None,
-            "file_path": None,
-            "hash": None,
             "data": {},
-        }
-        cluster = EvidenceCluster.create(CorrelationType.HOST, "host-1", [EvidenceItem(**ev_dict)])
-        persister = EvidencePersister()
-        results = persister.persist([cluster], db_session)
-        db_session.flush()
+        }]
+        return make_timeline_schema(entries_cfg, db_session=db_session)
 
-        entry = TimelineEntrySchema(
-            sequence_order=1,
-            evidence_id=results[0].evidence_id,
-            source_alert_id=alert_id,
-            timestamp=NOW,
-            type=EvidenceType.process,
-            host_id="host-1",
-            user_id="user-1",
-            cluster_ids=[cluster.cluster_id],
-            data={},
-        )
-        return InvestigationTimelineSchema(entry_count=1, entries=[entry])
-
-    def test_attack_story_persisted_with_correct_fields(self, db_session):
-        timeline = self._setup_evidence(db_session)
+    def test_attack_story_persisted_with_correct_fields(self, db_session, make_timeline_schema):
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         story = engine.build(timeline, db_session)
         db_session.commit()
@@ -592,8 +549,8 @@ class TestNarrativeEngineIntegration:
         assert story.severity is not None
         assert story.confidence is not None
 
-    def test_story_evidence_rows_match_timeline_entries(self, db_session):
-        timeline = self._setup_evidence(db_session)
+    def test_story_evidence_rows_match_timeline_entries(self, db_session, make_timeline_schema):
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         story = engine.build(timeline, db_session)
         db_session.commit()
@@ -603,8 +560,8 @@ class TestNarrativeEngineIntegration:
         assert ev_rows[0].evidence_id == timeline.entries[0].evidence_id
         assert ev_rows[0].sequence_order == timeline.entries[0].sequence_order
 
-    def test_story_reasoning_rows_created(self, db_session):
-        timeline = self._setup_evidence(db_session)
+    def test_story_reasoning_rows_created(self, db_session, make_timeline_schema):
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         story = engine.build(timeline, db_session)
         db_session.commit()
@@ -613,10 +570,10 @@ class TestNarrativeEngineIntegration:
         assert len(reasoning_rows) >= 1
         assert len(reasoning_rows[0].supporting_evidence_ids) > 0
 
-    def test_no_mitre_mappings_created(self, db_session):
+    def test_no_mitre_mappings_created(self, db_session, make_timeline_schema):
         from app.models.attack_story import StoryMitreMapping
 
-        timeline = self._setup_evidence(db_session)
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         story = engine.build(timeline, db_session)
         db_session.commit()
@@ -624,9 +581,9 @@ class TestNarrativeEngineIntegration:
         mitre_rows = db_session.query(StoryMitreMapping).filter_by(story_id=story.id).all()
         assert len(mitre_rows) == 0
 
-    def test_rollback_on_validator_failure(self, db_session):
+    def test_rollback_on_validator_failure(self, db_session, make_timeline_schema):
         initial_stories = db_session.query(AttackStory).count()
-        timeline = self._setup_evidence(db_session)
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         engine._validator = MagicMock()
         engine._validator.validate.side_effect = ValueError("Mock validation fail")
@@ -639,7 +596,7 @@ class TestNarrativeEngineIntegration:
         stories = db_session.query(AttackStory).count()
         assert stories == initial_stories
 
-    def test_full_rollback_single_transaction(self, db_session):
+    def test_full_rollback_single_transaction(self, db_session, make_timeline_schema):
         """After BOTH evidence and story rows are flushed,
         an exception before commit causes atomic rollback of everything.
 
@@ -652,8 +609,8 @@ class TestNarrativeEngineIntegration:
         initial_story_evidence = db_session.query(StoryEvidence).count()
         initial_story_reasoning = db_session.query(StoryReasoning).count()
 
-        # Step 1: Set up evidence (FLUSH 1 by EvidencePersister)
-        timeline = self._setup_evidence(db_session)
+        # Step 1: Set up evidence
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         evidence_id = timeline.entries[0].evidence_id
         assert db_session.get(Evidence, evidence_id) is not None
 
@@ -726,8 +683,8 @@ class TestNarrativeEngineIntegration:
         assert story.id is not None
         assert db_session.query(StoryEvidence).filter_by(story_id=story.id).count() == 1
 
-    def test_provenance_chain_intact(self, db_session):
-        timeline = self._setup_evidence(db_session)
+    def test_provenance_chain_intact(self, db_session, make_timeline_schema):
+        timeline = self._setup_evidence(db_session, make_timeline_schema)
         engine = NarrativeEngine()
         story = engine.build(timeline, db_session)
         db_session.commit()
