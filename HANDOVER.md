@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v1.1.0`** — Epic 11 complete (Wazuh Integration). Tag `v1.2.0` applied.
+**`v1.2.0`** — Epic 12 complete (Platform Security & Operational Hardening). Tag `v1.2.0` applied. Epic 13 design in review.
 
 ---
 
@@ -48,30 +48,33 @@ Raw Alert
 | 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
 | 11 | Wazuh Integration | ✅ COMPLETE |
 | 12 | Platform Security & Operational Hardening | ✅ COMPLETE |
+| 13 | Project Cleanup and CI/CD Hardening | 📝 DESIGN REVIEW |
 
 ---
 
 ## What Was Done In The Last Session (2026-07-02)
 
-**Epic 12 — Platform Security & Operational Hardening Implementation (Complete)**
+**Epic 13 — Project Cleanup and CI/CD Hardening Design Specification (Complete)**
 
-1. **Implemented Authentication & RBAC** — Built stateless JWT token management, Argon2id hashing, and dual token rotation in `auth.py`. Replaced legacy `X-API-Key` guards with hierarchical RBAC guards (`require_system`, `require_analyst`, `require_manager`) in `deps.py`.
-2. **Hardened Production Middleware** — Added `SecurityHeadersMiddleware` (HSTS, CSP) and `GlobalExceptionBoundaryMiddleware` (RFC 7807 problem details) per ADR-014.
-3. **Implemented Rate Limiting & Audit Logging** — Added an in-memory token bucket rate limiter to auth/ingestion endpoints. Extended the investigation router with `PATCH /investigations/{id}/state` for analyst state transitions, tracking lifecycle events into `investigation_state_transitions`.
-4. **Cleaned Up Test Suite** — Realigned all API tests to use mock JWT scopes, retaining 100% test coverage.
-
-**Test results:** 292 tests passed. Zero failures.
+1. **Created Epic 13 Design Specification** — Authored a focused technical debt remediation epic at `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md`.
+2. **Updated Roadmap** — Registered Epic 13 in `docs/roadmap.md` with the status `DESIGN REVIEW`.
+3. **No Code Implemented** — This was a pure design phase task adhering to Governance Rule 0.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Project Cleanup Tasks
-- Clean up `datetime.utcnow()` deprecation warnings in the test suite.
-- Set up automated linting and static typing checks (ruff, mypy) in CI/CD.
+### Priority 1 — Obtain Design Approval for Epic 13
+- Review `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md` and secure written sign-off in the `## Approval` section.
 
-### Priority 2 — Determine Next Epic
-- Define requirements for Epic 13 based on project roadmap and remaining technical debt.
+### Priority 2 — Epic 13 Phase 1: Datetime Cleanup & Test Harness Refactoring
+- Replace `datetime.utcnow()` globally.
+- Refactor test fixtures to use upstream schemas (resolving TD-13).
+- Abstract database strings in tests (resolving TD-04).
+
+### Priority 3 — Epic 13 Phase 2: Static Analysis Enforcement
+- Integrate `ruff` and `mypy`.
+- Fix all linting violations and type leakage across pipeline boundaries.
 
 
 

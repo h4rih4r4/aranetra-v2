@@ -124,3 +124,11 @@ Design → Implementation → Testing → Review → Documentation → Tag
 **Version:** `v1.2.0`  
 **Epic Document:** `docs/epics/epic_12_platform_security_operational_hardening.md`  
 **Summary:** Transitioned Aranetra from a laboratory prototype to a production-hardened SOC platform. Implemented OAuth2/JWT token authentication, Role-Based Access Control (RBAC) with `system`, `analyst`, and `manager` roles, structured JSON audit logging, database-backed state transitions, security headers, global exception boundary handlers, rate limiting, and secure persistent configuration verification.
+
+---
+
+### Epic 13 — Project Cleanup and CI/CD Hardening
+**Status:** 📝 DESIGN REVIEW  
+**Version:** TBD  
+**Epic Document:** `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md`  
+**Summary:** Technical debt remediation and pipeline hardening. Eliminates deprecated datetime usage, resolves test fixture debt (TD-13), prevents hard failures in CI for database integration tests (TD-04), and introduces Ruff (linting) and Mypy (static typing) strict enforcement.
