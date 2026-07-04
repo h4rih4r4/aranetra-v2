@@ -2,7 +2,6 @@
 
 import logging
 import uuid
-from typing import Dict, List
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -33,11 +32,11 @@ class WazuhIngestionService:
         """
         self.db_session_factory = db_session_factory
 
-    def __call__(self, items: List[EvidenceItem]) -> None:
+    def __call__(self, items: list[EvidenceItem]) -> None:
         """Callable wrapper to align with IngestionHook signature."""
         self.ingest(items)
 
-    def ingest(self, items: List[EvidenceItem]) -> None:
+    def ingest(self, items: list[EvidenceItem]) -> None:
         """Ingest a list of normalized EvidenceItem objects.
 
         Performs duplicate checking, transaction management, and execution
@@ -55,15 +54,13 @@ class WazuhIngestionService:
         db_session: Session = self.db_session_factory()
         try:
             # Group EvidenceItems by source_alert_id
-            items_by_alert: Dict[uuid.UUID, List[EvidenceItem]] = {}
+            items_by_alert: dict[uuid.UUID, list[EvidenceItem]] = {}
             for item in items:
                 items_by_alert.setdefault(item.source_alert_id, []).append(item)
 
             for source_alert_id, alert_items in items_by_alert.items():
                 # 1. Idempotency Check
-                existing_alert = (
-                    db_session.query(Alert).filter(Alert.id == source_alert_id).first()
-                )
+                existing_alert = db_session.query(Alert).filter(Alert.id == source_alert_id).first()
                 if existing_alert:
                     logger.info(
                         "WazuhIngestionService: Alert %s already exists in database; skipping.",
@@ -94,8 +91,7 @@ class WazuhIngestionService:
 
                 if not clusters:
                     raise ValueError(
-                        f"No correlation clusters could be created from alert evidence "
-                        f"for alert ID {source_alert_id}."
+                        f"No correlation clusters could be created from alert evidence for alert ID {source_alert_id}."
                     )
 
                 # 5. Evaluate Ownership Engine
@@ -119,9 +115,7 @@ class WazuhIngestionService:
                     winning_story_id = winning_decision.winning_story_id
 
                     # A. Persist new evidence using public API
-                    new_persisted_evidence = timeline_engine.persist_evidence(
-                        clusters, db_session
-                    )
+                    new_persisted_evidence = timeline_engine.persist_evidence(clusters, db_session)
 
                     # B. Rebuild timeline
                     timeline = timeline_engine.rebuild_story_timeline(
@@ -129,9 +123,7 @@ class WazuhIngestionService:
                     )
 
                     # C. Regenerate narrative
-                    story = narrative_engine.regenerate_story(
-                        winning_story_id, timeline, db_session
-                    )
+                    story = narrative_engine.regenerate_story(winning_story_id, timeline, db_session)
 
                     # D. Refresh MITRE mappings
                     mitre_mapper.refresh_mappings(winning_story_id, db_session)
@@ -155,9 +147,7 @@ class WazuhIngestionService:
                 for pe in persisted_list:
                     ev_id = pe.evidence_id
                     if not ev_id:
-                        raise ValueError(
-                            "Cannot log ownership assignment: evidence_id is not populated."
-                        )
+                        raise ValueError("Cannot log ownership assignment: evidence_id is not populated.")
 
                     assignment = InvestigationOwnershipAssignment(
                         evidence_id=ev_id,
@@ -167,9 +157,7 @@ class WazuhIngestionService:
                         candidate_story_ids=final_decision.candidate_story_ids,
                         hard_match_rules_fired=final_decision.hard_match_rules_fired,
                         winning_score=final_decision.winning_score,
-                        correlation_window_seconds=int(
-                            ownership_engine.correlation_window_hours * 3600
-                        ),
+                        correlation_window_seconds=int(ownership_engine.correlation_window_hours * 3600),
                         rejection_reason=final_decision.rejection_reason,
                     )
                     db_session.add(assignment)
@@ -185,4 +173,3 @@ class WazuhIngestionService:
             raise
         finally:
             db_session.close()
-

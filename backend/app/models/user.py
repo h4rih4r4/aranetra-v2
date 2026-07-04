@@ -1,8 +1,10 @@
 import uuid
 from enum import Enum
-from sqlalchemy import Column, String, DateTime, ForeignKey, Boolean
-from sqlalchemy.dialects.postgresql import UUID, ENUM
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String
+from sqlalchemy.dialects.postgresql import ENUM, UUID
 from sqlalchemy.sql import func
+
 from app.models.base import Base
 
 

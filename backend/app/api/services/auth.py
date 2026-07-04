@@ -1,13 +1,14 @@
-import uuid
-import secrets
 import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
 import jwt
-from datetime import datetime, timedelta, timezone
-from sqlalchemy.orm import Session
 from passlib.context import CryptContext
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.user import User, RefreshToken, UserRole
+from app.models.user import RefreshToken, User
 
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
@@ -28,7 +29,7 @@ class AuthService:
 
     @staticmethod
     def create_access_token(user_id: uuid.UUID, role: str, username: str) -> str:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         payload = {
             "sub": str(user_id),
             "role": role,
@@ -52,7 +53,7 @@ class AuthService:
     def create_refresh_token(cls, db: Session, user_id: uuid.UUID) -> str:
         raw_token = secrets.token_hex(32)
         token_hash = cls.hash_token(raw_token)
-        expires_at = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+        expires_at = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
         db_token = RefreshToken(
             id=uuid.uuid4(),
@@ -69,19 +70,23 @@ class AuthService:
     def rotate_refresh_token(cls, db: Session, raw_token: str) -> tuple[str, str] | None:
         """Rotates a refresh token: verifies the old one, marks it revoked, and creates a new one."""
         token_hash = cls.hash_token(raw_token)
-        db_token = db.query(RefreshToken).filter(
-            RefreshToken.token_hash == token_hash,
-            RefreshToken.is_revoked == False
-        ).first()
+        db_token = (
+            db.query(RefreshToken)
+            .filter(
+                RefreshToken.token_hash == token_hash,
+                RefreshToken.is_revoked == False,  # noqa: E712
+            )
+            .first()
+        )
 
         if not db_token:
             return None
 
         # Check expiration
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         expires_at = db_token.expires_at
         if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
+            expires_at = expires_at.replace(tzinfo=UTC)
         if expires_at < now:
             db_token.is_revoked = True
             db.flush()
@@ -92,7 +97,7 @@ class AuthService:
         db.flush()
 
         # Get user
-        user = db.query(User).filter(User.id == db_token.user_id, User.is_active == True).first()
+        user = db.query(User).filter(User.id == db_token.user_id, User.is_active == True).first()  # noqa: E712
         if not user:
             return None
 
@@ -105,9 +110,7 @@ class AuthService:
     @classmethod
     def revoke_refresh_token(cls, db: Session, raw_token: str) -> bool:
         token_hash = cls.hash_token(raw_token)
-        db_token = db.query(RefreshToken).filter(
-            RefreshToken.token_hash == token_hash
-        ).first()
+        db_token = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
         if db_token:
             db_token.is_revoked = True
             db.flush()

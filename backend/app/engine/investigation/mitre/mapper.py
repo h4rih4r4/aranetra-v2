@@ -8,7 +8,6 @@ Confidence is computed after deduplication from the merged evidence set.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Dict, List, Optional, Set
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -30,7 +29,7 @@ class MitreMapper:
     transaction boundary.
     """
 
-    def __init__(self, session: Session, rules: Optional[List[Rule]] = None):
+    def __init__(self, session: Session, rules: list[Rule] | None = None):
         """Initializes the MitreMapper.
 
         Args:
@@ -40,31 +39,19 @@ class MitreMapper:
         self._session = session
         self._rules = rules if rules is not None else MITRE_RULES
 
-    def _query_story_evidence(self, story: AttackStory) -> List[StoryEvidence]:
+    def _query_story_evidence(self, story: AttackStory) -> list[StoryEvidence]:
         """Load StoryEvidence rows for a story."""
-        return (
-            self._session.query(StoryEvidence)
-            .filter(StoryEvidence.story_id == story.id)
-            .all()
-        )
+        return self._session.query(StoryEvidence).filter(StoryEvidence.story_id == story.id).all()
 
-    def _resolve_evidence(
-        self, evidence_ids: Set[UUID]
-    ) -> Dict[UUID, Evidence]:
+    def _resolve_evidence(self, evidence_ids: set[UUID]) -> dict[UUID, Evidence]:
         """Load Evidence rows for a set of evidence IDs.
 
         Returns a dict mapping evidence_id to Evidence object.
         """
-        rows = (
-            self._session.query(Evidence)
-            .filter(Evidence.id.in_(evidence_ids))
-            .all()
-        )
+        rows = self._session.query(Evidence).filter(Evidence.id.in_(evidence_ids)).all()
         return {row.id: row for row in rows}
 
-    def _evaluate_rules(
-        self, ev_type_str: str, ev_data: Dict
-    ) -> Set[str]:
+    def _evaluate_rules(self, ev_type_str: str, ev_data: dict) -> set[str]:
         """Run all rules against a single evidence item.
 
         Returns a set of technique_id values that matched.
@@ -76,7 +63,7 @@ class MitreMapper:
         except ValueError:
             return set()
 
-        matching: Set[str] = set()
+        matching: set[str] = set()
         for rule in self._rules:
             if rule.evidence_type != ev_type:
                 continue
@@ -86,7 +73,7 @@ class MitreMapper:
             matching.add(rule.technique_id)
         return matching
 
-    def map_story(self, story: AttackStory) -> List[StoryMitreMapping]:
+    def map_story(self, story: AttackStory) -> list[StoryMitreMapping]:
         """Run MITRE mapping rules against a persisted AttackStory.
 
         Args:
@@ -119,7 +106,7 @@ class MitreMapper:
 
         # Step 3: Run rules — collect technique_id -> set of evidence_id
         # Using defaultdict(set) so each evidence_id is counted once per technique
-        technique_evidence: Dict[str, Set[UUID]] = defaultdict(set)
+        technique_evidence: dict[str, set[UUID]] = defaultdict(set)
 
         for se_row in story_evidence_rows:
             ev = evidence_map.get(se_row.evidence_id)
@@ -135,7 +122,7 @@ class MitreMapper:
 
         # Step 4: Deduplicate by technique_id and compute confidence
         # Confidence = len(merged_evidence_ids) / total_story_evidence_count
-        mappings: List[StoryMitreMapping] = []
+        mappings: list[StoryMitreMapping] = []
         for technique_id, evidence_id_set in technique_evidence.items():
             merged_ids = list(evidence_id_set)
             confidence = len(merged_ids) / total_evidence_count
@@ -157,7 +144,7 @@ class MitreMapper:
         self,
         story_id: UUID,
         db_session: Session,
-    ) -> List[StoryMitreMapping]:
+    ) -> list[StoryMitreMapping]:
         """Delete and recreate MITRE mappings for a story after evidence has been appended.
 
         Intended for the Epic 10 APPENDED ownership path.  The caller has already
@@ -180,9 +167,9 @@ class MitreMapper:
             Empty list when the story has no StoryEvidence rows.
         """
         # Step 1: Delete all existing mappings scoped strictly to this story.
-        db_session.query(StoryMitreMapping).filter(
-            StoryMitreMapping.story_id == story_id
-        ).delete(synchronize_session="fetch")
+        db_session.query(StoryMitreMapping).filter(StoryMitreMapping.story_id == story_id).delete(
+            synchronize_session="fetch"
+        )
 
         # Step 2: Load the real AttackStory so map_story() receives a correctly
         # typed argument.  Eliminates the previous SimpleNamespace proxy and
@@ -191,8 +178,7 @@ class MitreMapper:
         story = db_session.get(AttackStory, story_id)
         if story is None:
             raise ValueError(
-                f"AttackStory {story_id} not found. "
-                "Cannot refresh MITRE mappings for a non-existent story."
+                f"AttackStory {story_id} not found. Cannot refresh MITRE mappings for a non-existent story."
             )
 
         # Step 3: Bind self._session to db_session for the duration of this

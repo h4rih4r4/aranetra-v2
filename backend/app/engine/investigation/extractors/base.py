@@ -1,8 +1,11 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
+
 import dateutil.parser
+
 from app.models.evidence import EvidenceType
+
 
 class BaseExtractor(ABC):
     """Base class for all evidence extractors."""
@@ -13,9 +16,9 @@ class BaseExtractor(ABC):
         """Return the type of evidence this extractor produces."""
         pass
 
-    def extract(self, alert: Dict[str, Any], source_alert_id: str) -> Dict[str, Any]:
+    def extract(self, alert: dict[str, Any], source_alert_id: str) -> dict[str, Any]:
         """
-        Parses a raw Wazuh alert JSON and returns a dictionary 
+        Parses a raw Wazuh alert JSON and returns a dictionary
         that matches the kwargs expected by the Evidence model.
         """
         evidence_dict = {
@@ -28,44 +31,44 @@ class BaseExtractor(ABC):
             "ip_address": self._extract_ip_address(alert),
             "file_path": self._extract_file_path(alert),
             "hash": self._extract_hash(alert),
-            "data": self._extract_data(alert)
+            "data": self._extract_data(alert),
         }
         return evidence_dict
 
-    def _extract_timestamp(self, alert: Dict[str, Any]) -> datetime:
+    def _extract_timestamp(self, alert: dict[str, Any]) -> datetime:
         """Extracts and parses the timestamp."""
         ts_str = alert.get("timestamp")
         if not ts_str:
-            return datetime.utcnow()
+            return datetime.now(UTC)
         try:
             return dateutil.parser.isoparse(ts_str)
         except ValueError:
-            return datetime.utcnow()
+            return datetime.now(UTC)
 
-    def _extract_host_id(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_host_id(self, alert: dict[str, Any]) -> str | None:
         return alert.get("agent", {}).get("id") or alert.get("agent", {}).get("name")
 
     @abstractmethod
-    def _extract_user_id(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_user_id(self, alert: dict[str, Any]) -> str | None:
         pass
 
     @abstractmethod
-    def _extract_process_name(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_process_name(self, alert: dict[str, Any]) -> str | None:
         pass
 
     @abstractmethod
-    def _extract_ip_address(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_ip_address(self, alert: dict[str, Any]) -> str | None:
         pass
 
     @abstractmethod
-    def _extract_file_path(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_file_path(self, alert: dict[str, Any]) -> str | None:
         pass
 
     @abstractmethod
-    def _extract_hash(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_hash(self, alert: dict[str, Any]) -> str | None:
         pass
 
     @abstractmethod
-    def _extract_data(self, alert: Dict[str, Any]) -> Dict[str, Any]:
+    def _extract_data(self, alert: dict[str, Any]) -> dict[str, Any]:
         """Returns the payload to be stored in the JSONB field."""
         pass

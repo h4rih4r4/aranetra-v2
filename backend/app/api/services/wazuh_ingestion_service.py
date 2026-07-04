@@ -3,4 +3,3 @@
 from app.integrations.wazuh.service import WazuhIngestionService
 
 __all__ = ["WazuhIngestionService"]
-

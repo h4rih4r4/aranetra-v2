@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import List
-
 from app.schemas.timeline import (
     InvestigationTimelineSchema,
     PersistedEvidence,
@@ -19,7 +17,7 @@ class TimelineAssembler:
     No database access. No side effects. Fully unit-testable without a DB fixture.
     """
 
-    def assemble(self, persisted: List[PersistedEvidence]) -> InvestigationTimelineSchema:
+    def assemble(self, persisted: list[PersistedEvidence]) -> InvestigationTimelineSchema:
         """Build an InvestigationTimelineSchema from persisted evidence.
 
         Steps:
@@ -41,7 +39,7 @@ class TimelineAssembler:
         """
         sorted_items = sorted(persisted, key=lambda p: (p.original_dict["timestamp"], p.evidence_id))
 
-        entries: List[TimelineEntrySchema] = []
+        entries: list[TimelineEntrySchema] = []
         for position, item in enumerate(sorted_items, start=1):
             d = item.original_dict
             entries.append(

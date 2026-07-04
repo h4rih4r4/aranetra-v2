@@ -451,20 +451,6 @@ class TestTimelineEngineIntegration:
     They are skipped in standard CI unless the integration marker is selected.
     """
 
-    @pytest.fixture(autouse=True)
-    def db_session(self):
-        """Provide a real SQLAlchemy session, rolled back after each test."""
-        from sqlalchemy import create_engine
-        from sqlalchemy.orm import sessionmaker
-
-        TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost/test_db"
-        engine = create_engine(TEST_DATABASE_URL)
-        SessionLocal = sessionmaker(bind=engine)
-        session = SessionLocal()
-        yield session
-        session.rollback()
-        session.close()
-
     def test_evidence_persisted_with_correct_ids(self, db_session):
         """After persist() + flush(), all Evidence rows have non-null id and source_alert_id."""
         from app.models.stubs import Alert

@@ -36,8 +36,7 @@ import os
 import sys
 import threading
 import time
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from app.integrations.wazuh.exceptions import (
     WazuhAPIError,
@@ -74,7 +73,7 @@ class PollScheduler:
         poller: WazuhPoller,
         *,
         interval_seconds: float = 30.0,
-        lock_file_path: Optional[str] = None,
+        lock_file_path: str | None = None,
     ) -> None:
         """
         Args:
@@ -94,8 +93,8 @@ class PollScheduler:
         self._interval = interval_seconds
         self._lock_file_path = lock_file_path
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-        self._last_result: Optional[PollResult] = None
+        self._thread: threading.Thread | None = None
+        self._last_result: PollResult | None = None
         self._result_lock = threading.Lock()
 
     # ------------------------------------------------------------------
@@ -139,16 +138,14 @@ class PollScheduler:
         if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout=timeout)
             if self._thread.is_alive():
-                logger.warning(
-                    "scheduler.stop: thread did not exit within %.1fs timeout", timeout
-                )
+                logger.warning("scheduler.stop: thread did not exit within %.1fs timeout", timeout)
         logger.info("scheduler.stop: complete")
 
     def is_running(self) -> bool:
         """Return True if the background thread is alive."""
         return self._thread is not None and self._thread.is_alive()
 
-    def last_result(self) -> Optional[PollResult]:
+    def last_result(self) -> PollResult | None:
         """Return the most recent PollResult, or None if no cycle has completed.
 
         Thread-safe.  Callers can use this to expose cycle metrics without
@@ -196,8 +193,8 @@ class PollScheduler:
                     exc,
                 )
                 fatal_result = PollResult(
-                    cycle_started_at=datetime.now(timezone.utc),
-                    cycle_finished_at=datetime.now(timezone.utc),
+                    cycle_started_at=datetime.now(UTC),
+                    cycle_finished_at=datetime.now(UTC),
                     duration_seconds=0.0,
                     alerts_retrieved=0,
                     evidence_produced=0,
@@ -219,8 +216,7 @@ class PollScheduler:
                     _BACKOFF_MAX_SECONDS,
                 )
                 logger.warning(
-                    "scheduler: transient error consecutive_failures=%d "
-                    "backoff_seconds=%.1f error=%s",
+                    "scheduler: transient error consecutive_failures=%d backoff_seconds=%.1f error=%s",
                     consecutive_failures,
                     backoff,
                     exc,
@@ -235,8 +231,7 @@ class PollScheduler:
                     _BACKOFF_MAX_SECONDS,
                 )
                 logger.error(
-                    "scheduler: unexpected error consecutive_failures=%d "
-                    "backoff_seconds=%.1f error=%s",
+                    "scheduler: unexpected error consecutive_failures=%d backoff_seconds=%.1f error=%s",
                     consecutive_failures,
                     backoff,
                     exc,
@@ -276,11 +271,10 @@ class PollScheduler:
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 logger.info(
-                    "scheduler: lock held by another process — skipping cycle. "
-                    "lock_file=%s",
+                    "scheduler: lock held by another process — skipping cycle. lock_file=%s",
                     self._lock_file_path,
                 )
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 return PollResult(
                     cycle_started_at=now,
                     cycle_finished_at=now,

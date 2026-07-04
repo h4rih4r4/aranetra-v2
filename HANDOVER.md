@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v1.2.0`** — Epic 12 complete (Platform Security & Operational Hardening). Tag `v1.2.0` applied. Epic 13 design in review.
+**`v1.3.0`** — Epic 13 complete (Project Cleanup and CI/CD Hardening). Tag `v1.3.0` applied.
 
 ---
 
@@ -48,35 +48,30 @@ Raw Alert
 | 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
 | 11 | Wazuh Integration | ✅ COMPLETE |
 | 12 | Platform Security & Operational Hardening | ✅ COMPLETE |
-| 13 | Project Cleanup and CI/CD Hardening | 📝 DESIGN REVIEW |
+| 13 | Project Cleanup and CI/CD Hardening | ✅ COMPLETE |
 
 ---
 
-## What Was Done In The Last Session (2026-07-02)
+## What Was Done In The Last Session
 
-**Epic 13 — Project Cleanup and CI/CD Hardening Design Specification (Complete)**
+**Epic 13 — Phase 4: Static Analysis Enforcement**
 
-1. **Created Epic 13 Design Specification** — Authored a focused technical debt remediation epic at `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md`.
-2. **Updated Roadmap** — Registered Epic 13 in `docs/roadmap.md` with the status `DESIGN REVIEW`.
-3. **No Code Implemented** — This was a pure design phase task adhering to Governance Rule 0.
+1. **Ruff Integration & Format Verification:** Integrated `Ruff` for linting and formatting. Configured centralized rules in `pyproject.toml` targeting Python 3.12 syntax and formatting standards.
+2. **Linting Remediation:** Cleaned up all linting issues in the production `app/` directory (e.g. exception re-raising, strict zip usage, unused/undefined imports). Used `# noqa: E712` strategically for SQLAlchemy boolean filters.
+3. **Mypy Strict Verification:** Configured `Mypy` with strict checks. Scoped strict type-checking to the core data-flow pipeline boundaries (`EvidenceItem`, `EvidenceCluster`, `InvestigationTimelineSchema`).
+4. **Mypy Legacy Overrides:** Registered per-module overrides in `pyproject.toml` to ignore legacy/untyped code regions, avoiding invasive refactoring in compliance with the epic rollback limits.
+5. **Validation & Test Runs:** Ran the full backend pytest suite (296 tests) to verify no regressions were introduced.
+6. **Documentation Sync:** Updated `HANDOVER.md`, `project_state.md`, and `roadmap.md` to reflect Epic 13 completion.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Obtain Design Approval for Epic 13
-- Review `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md` and secure written sign-off in the `## Approval` section.
+### Priority 1 — Epic 14 Planning & Design
+- Create epic document `docs/epics/epic_14_name.md` for the next planned platform epic before starting implementation (governance Rule 0).
+- Propose schema updates/ADRs as required in `docs/decisions.md`.
 
-### Priority 2 — Epic 13 Phase 1: Datetime Cleanup & Test Harness Refactoring
-- Replace `datetime.utcnow()` globally.
-- Refactor test fixtures to use upstream schemas (resolving TD-13).
-- Abstract database strings in tests (resolving TD-04).
-
-### Priority 3 — Epic 13 Phase 2: Static Analysis Enforcement
-- Integrate `ruff` and `mypy`.
-- Fix all linting violations and type leakage across pipeline boundaries.
-
-
+---
 
 ## Architecture Rules (Non-Negotiable)
 
@@ -109,12 +104,13 @@ Raw Alert
 | ID | Severity | Summary |
 |----|----------|---------|
 | TD-02 | MEDIUM | **RESOLVED v0.8.0** — `EvidenceItem` Pydantic model introduced |
-| TD-04 | LOW | Integration tests require live PostgreSQL; fail with Connection Refused in CI |
+| TD-04 | LOW | **RESOLVED v1.3.0** — Integration tests gracefully skip if TEST_DATABASE_URL is not set |
 | TD-11 | LOW | `story_mitre_mappings.evidence_ids` has no DB-level FK enforcement |
 | TD-12 | LOW | Static MITRE rules under-cover the ATT&CK matrix |
-| TD-13 | LOW | Narrative/MITRE tests directly instantiate `EvidenceCluster` instead of `InvestigationTimelineSchema` fixtures |
+| TD-13 | LOW | **RESOLVED v1.3.0** — Shared timeline schema fixture in conftest.py used across tests |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. Maps fields to target_object/image instead of standard file_path/process_name. |
 | TD-15 | LOW | `EvidenceItem` and `Evidence` ORM share the same column surface but are maintained separately (accepted trade-off, ADR-009). |
+| TD-17 | LOW | Mypy type checking errors suppressed for legacy modules via overrides in pyproject.toml |
 
 Full table: `docs/project_state.md` → "Open Technical Debt"
 
@@ -165,4 +161,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-30*
+*Last updated: 2026-07-04*

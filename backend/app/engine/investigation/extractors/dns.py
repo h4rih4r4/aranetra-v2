@@ -1,33 +1,36 @@
-from typing import Dict, Any, Optional
 import ipaddress
 import re
+from typing import Any
+
 from app.models.evidence import EvidenceType
+
 from .base import BaseExtractor
+
 
 class DnsExtractor(BaseExtractor):
     @property
     def evidence_type(self) -> EvidenceType:
         return EvidenceType.dns
 
-    def _extract_user_id(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_user_id(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         user = data.get("win", {}).get("eventdata", {}).get("user")
         if user and user != "-":
             return user
         return None
 
-    def _extract_process_name(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_process_name(self, alert: dict[str, Any]) -> str | None:
         path = self._extract_file_path(alert)
         if path:
             return path.split("\\")[-1].split("/")[-1]
         return None
 
-    def _extract_ip_address(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_ip_address(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         query_results = data.get("win", {}).get("eventdata", {}).get("queryResults")
         if not query_results or query_results == "-":
             return None
-            
+
         # Simple extraction for IPv4-mapped IPv6 like "::ffff:185.10.10.10"
         if "::ffff:" in query_results:
             ipv4_mapped = query_results.split("::ffff:")[-1].split(";")[0]
@@ -36,7 +39,7 @@ class DnsExtractor(BaseExtractor):
                 return ipv4_mapped
             except ValueError:
                 pass
-                
+
         # Fallback to standard IPv4 search
         ipv4_pattern = r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
         match = re.search(ipv4_pattern, query_results)
@@ -47,23 +50,23 @@ class DnsExtractor(BaseExtractor):
                 return ip_str
             except ValueError:
                 pass
-                
+
         return None
 
-    def _extract_file_path(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_file_path(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         image = data.get("win", {}).get("eventdata", {}).get("image")
         if image and image != "-":
             return image
         return None
 
-    def _extract_hash(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_hash(self, alert: dict[str, Any]) -> str | None:
         return None
 
-    def _extract_data(self, alert: Dict[str, Any]) -> Dict[str, Any]:
+    def _extract_data(self, alert: dict[str, Any]) -> dict[str, Any]:
         data = alert.get("data", {})
         eventdata = data.get("win", {}).get("eventdata", {})
-        
+
         extracted = {}
         if "queryName" in eventdata:
             extracted["query"] = eventdata["queryName"]
@@ -73,5 +76,5 @@ class DnsExtractor(BaseExtractor):
             extracted["process_id"] = eventdata["processId"]
         if "queryResults" in eventdata:
             extracted["query_results"] = eventdata["queryResults"]
-            
+
         return extracted

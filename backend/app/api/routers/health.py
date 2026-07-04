@@ -18,19 +18,13 @@ def ready() -> ReadinessResponse:
 @router.get("/health/wazuh", response_model=WazuhHealthResponse)
 def wazuh_health(request: Request) -> WazuhHealthResponse:
     scheduler = getattr(request.app.state, "wazuh_scheduler", None)
-    
+
     if scheduler is None:
-        return WazuhHealthResponse(
-            status="disabled",
-            scheduler_running=False,
-            last_poll_result=None
-        )
-        
+        return WazuhHealthResponse(status="disabled", scheduler_running=False, last_poll_result=None)
+
     running = scheduler.is_running()
     result = scheduler.last_result()
-    
+
     return WazuhHealthResponse(
-        status="ok" if running else "stopped",
-        scheduler_running=running,
-        last_poll_result=result
+        status="ok" if running else "stopped", scheduler_running=running, last_poll_result=result
     )

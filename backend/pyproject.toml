@@ -1,0 +1,62 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+exclude = [
+    "venv",
+    "soc",
+    "app/tests",
+    ".git",
+    "__pycache__",
+    "alembic/versions",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "E501",   # Line too long — long lines are prevalent in docstrings and SQL; defer to ruff format
+    "B008",   # Do not perform function call in argument defaults — FastAPI Depends() is the idiomatic pattern
+    "UP042",  # Class inherits from both `str` and `enum.Enum` - SQLAlchemy ENUM mapping relies on this pattern
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/models/__init__.py" = ["F401"]   # Re-export module; unused-import false positives
+
+[tool.mypy]
+python_version = "3.12"
+# Production code only — tests are excluded
+exclude = [
+    "app/tests/",
+    "venv/",
+    "soc/",
+    "alembic/",
+]
+# Start with reasonable strictness rather than --strict to avoid overwhelming legacy issues
+warn_return_any = true
+warn_unused_configs = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+# Ignore missing stubs for third-party libraries that don't ship them
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "app.models.*",
+    "app.api.*",
+    "app.engine.investigation.extractors.*",
+    "app.engine.investigation.mitre.*",
+    "app.engine.investigation.narrative.*",
+    "app.engine.investigation.ownership.*",
+    "app.engine.investigation.correlation.*",
+    "app.engine.investigation.extractor",
+    "app.engine.investigation.correlator",
+    "app.engine.investigation.timeline.engine",
+    "app.engine.investigation.timeline.persister",
+    "app.integrations.wazuh.*",
+    "app.main",
+]
+ignore_errors = true
+

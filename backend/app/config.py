@@ -59,7 +59,7 @@ class Settings(BaseSettings):
 
     # Phase C — Polling & Checkpointing
     WAZUH_ENABLED: bool = False
-    WAZUH_POLL_INTERVAL: float = 30.0          # seconds between poll cycles
+    WAZUH_POLL_INTERVAL: float = 30.0  # seconds between poll cycles
     WAZUH_CHECKPOINT_FILE: str = "/tmp/aranetra_wazuh_checkpoint.json"
     WAZUH_LOCK_FILE: str = "/tmp/aranetra_wazuh_poller.lock"
 
@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     DATABASE_POOL_RECYCLE: int = 1800
 
     @model_validator(mode="after")
-    def _enforce_production_constraints(self) -> "Settings":
+    def _enforce_production_constraints(self) -> Settings:
         """Fail fast if production/configuration is missing required secrets or uses insecure settings."""
         # Check invalid JWT config in all environments to prevent configuration bugs
         if not self.JWT_SECRET_KEY:
@@ -94,7 +94,7 @@ class Settings(BaseSettings):
                     "ARANETRA_API_KEY must be set in production "
                     "and cannot equal DEFAULT_DEV_API_KEY."
                 )
-            
+
             # 2. JWT Secret Key checks
             if self.JWT_SECRET_KEY == "aranetra-dev-jwt-secret-do-not-use-in-production":
                 raise ValueError(
@@ -102,20 +102,25 @@ class Settings(BaseSettings):
                     "ARANETRA_JWT_SECRET_KEY must be set to a secure secret in production "
                     "and cannot equal the development default."
                 )
-            
+
             # 3. Database Pool Size checks
             if self.DATABASE_POOL_SIZE < 20:
                 raise ValueError(
-                    "CRITICAL: Application startup failed. "
-                    "ARANETRA_DATABASE_POOL_SIZE must be >= 20 in production."
+                    "CRITICAL: Application startup failed. ARANETRA_DATABASE_POOL_SIZE must be >= 20 in production."
                 )
 
             # 4. Checkpoint & Lock file checks in production
             def is_in_tmp(path: str) -> bool:
                 try:
                     import os
+
                     resolved = os.path.abspath(path)
-                    return resolved == "/tmp" or resolved.startswith("/tmp/") or resolved == "/private/tmp" or resolved.startswith("/private/tmp/")
+                    return (
+                        resolved == "/tmp"
+                        or resolved.startswith("/tmp/")
+                        or resolved == "/private/tmp"
+                        or resolved.startswith("/private/tmp/")
+                    )
                 except Exception:
                     return False
 
@@ -135,7 +140,6 @@ class Settings(BaseSettings):
             if self.DEBUG is True:
                 object.__setattr__(self, "DEBUG", False)
         return self
-
 
 
 settings = Settings()

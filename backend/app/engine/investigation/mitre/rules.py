@@ -9,7 +9,7 @@ A future epic may introduce a config-driven loader via a RuleLoader interface.
 
 from __future__ import annotations
 
-from typing import Any, Dict, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 from app.models.evidence import EvidenceType
 
@@ -31,10 +31,10 @@ class Rule(NamedTuple):
 
     evidence_type: EvidenceType
     technique_id: str
-    data_conditions: Optional[Dict[str, Any]] = None
+    data_conditions: dict[str, Any] | None = None
 
 
-def _data_matches(entry_data: Dict[str, Any], conditions: Dict[str, Any]) -> bool:
+def _data_matches(entry_data: dict[str, Any], conditions: dict[str, Any]) -> bool:
     """Check whether an evidence data dict satisfies all data conditions.
 
     Returns True if every condition key is present in entry_data and

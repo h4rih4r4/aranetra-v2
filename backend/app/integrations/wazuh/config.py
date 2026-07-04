@@ -6,6 +6,7 @@ as the single source of truth.
 
 from app.config import settings
 
+
 class WazuhSettingsWrapper:
     """Read-only accessor delegating to centralized settings."""
 

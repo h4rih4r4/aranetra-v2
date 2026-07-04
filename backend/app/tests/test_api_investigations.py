@@ -389,7 +389,7 @@ def test_get_mitre_not_found():
 def test_successful_get_evidence():
     """Test successful GET evidence list with valid API key."""
     app.dependency_overrides[require_analyst] = _override_require_analyst
-    from datetime import datetime
+    from datetime import datetime, timezone
     from unittest.mock import MagicMock
     from app.models.evidence import EvidenceType
     app.dependency_overrides[get_db] = _override_get_db
@@ -399,7 +399,7 @@ def test_successful_get_evidence():
         mock_evidence.id = uuid.uuid4()
         mock_evidence.source_alert_id = uuid.uuid4()
         mock_evidence.type = EvidenceType.process
-        mock_evidence.timestamp = datetime.utcnow()
+        mock_evidence.timestamp = datetime.now(timezone.utc)
         mock_evidence.host_id = "test-host"
         mock_evidence.user_id = "test-user"
         mock_evidence.process_name = "test.exe"
@@ -407,7 +407,7 @@ def test_successful_get_evidence():
         mock_evidence.file_path = None
         mock_evidence.hash = None
         mock_evidence.data = {"cmdline": "test.exe --help"}
-        mock_evidence.created_at = datetime.utcnow()
+        mock_evidence.created_at = datetime.now(timezone.utc)
 
         with patch(
             "app.api.routers.investigations.get_investigation_evidence_by_id",
@@ -499,20 +499,20 @@ def test_get_evidence_empty_list():
 def test_successful_get_timeline():
     """Test successful GET timeline with valid API key."""
     app.dependency_overrides[require_analyst] = _override_require_analyst
-    from datetime import datetime
+    from datetime import datetime, timezone
     app.dependency_overrides[get_db] = _override_get_db
     try:
         investigation_id = uuid.uuid4()
         mock_timeline = {
             "timeline_id": str(investigation_id),
-            "created_at": datetime.utcnow().isoformat() + "Z",
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "entry_count": 1,
             "entries": [
                 {
                     "sequence_order": 1,
                     "evidence_id": str(uuid.uuid4()),
                     "source_alert_id": str(uuid.uuid4()),
-                    "timestamp": datetime.utcnow().isoformat() + "Z",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                     "type": "process",
                     "host_id": "test-host",
                     "user_id": "test-user",

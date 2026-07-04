@@ -22,7 +22,6 @@ from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Request, status
 
-
 # ---------------------------------------------------------------------------
 # Token-bucket implementation
 # ---------------------------------------------------------------------------

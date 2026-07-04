@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from typing import List
-
 from sqlalchemy.orm import Session
 
-from app.models.attack_story import AttackStory, StoryEvidence
-from app.models.evidence import Evidence
 from app.engine.investigation.ownership.types import CandidateStory
+from app.models.attack_story import StoryEvidence
+from app.models.evidence import Evidence
 from app.schemas.correlation import EvidenceCluster
 
 
@@ -22,7 +20,7 @@ class ScoringEngine:
 
     def score_candidates(
         self,
-        candidates: List[CandidateStory],
+        candidates: list[CandidateStory],
         incoming: EvidenceCluster,
         session: Session,
     ) -> CandidateStory | None:

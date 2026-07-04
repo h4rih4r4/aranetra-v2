@@ -1,6 +1,9 @@
-from typing import Dict, Any, Optional
+from typing import Any
+
 from app.models.evidence import EvidenceType
+
 from .base import BaseExtractor
+
 
 class FileExtractor(BaseExtractor):
     """Extracts file integrity and creation evidence (e.g., FIM, Sysmon EventID 11)."""
@@ -9,18 +12,18 @@ class FileExtractor(BaseExtractor):
     def evidence_type(self) -> EvidenceType:
         return EvidenceType.file
 
-    def _extract_user_id(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_user_id(self, alert: dict[str, Any]) -> str | None:
         # FIM syscheck
         syscheck = alert.get("syscheck", {})
         if "uname_after" in syscheck:
             return syscheck.get("uname_after")
-            
+
         # Sysmon 11
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         return win.get("user")
 
-    def _extract_process_name(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_process_name(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         image = win.get("image")
@@ -28,30 +31,30 @@ class FileExtractor(BaseExtractor):
             return image.split("\\")[-1] if "\\" in image else image
         return None
 
-    def _extract_ip_address(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_ip_address(self, alert: dict[str, Any]) -> str | None:
         return None
 
-    def _extract_file_path(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_file_path(self, alert: dict[str, Any]) -> str | None:
         syscheck = alert.get("syscheck", {})
         if "path" in syscheck:
             return syscheck.get("path")
-            
+
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         return win.get("targetFilename")
 
-    def _extract_hash(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_hash(self, alert: dict[str, Any]) -> str | None:
         syscheck = alert.get("syscheck", {})
         if "sha256_after" in syscheck:
             return syscheck.get("sha256_after")
         if "md5_after" in syscheck:
             return syscheck.get("md5_after")
-            
+
         return None
 
-    def _extract_data(self, alert: Dict[str, Any]) -> Dict[str, Any]:
+    def _extract_data(self, alert: dict[str, Any]) -> dict[str, Any]:
         payload = {}
-        
+
         # FIM Syscheck
         syscheck = alert.get("syscheck")
         if syscheck:
@@ -61,7 +64,7 @@ class FileExtractor(BaseExtractor):
             payload["sha256_after"] = syscheck.get("sha256_after")
             payload["uid_after"] = syscheck.get("uid_after")
             payload["gid_after"] = syscheck.get("gid_after")
-            
+
         # Sysmon 11
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
@@ -70,5 +73,5 @@ class FileExtractor(BaseExtractor):
             payload["image"] = win.get("image")
             payload["process_id"] = win.get("processId")
             payload["creation_utc_time"] = win.get("creationUtcTime")
-            
+
         return {k: v for k, v in payload.items() if v is not None}

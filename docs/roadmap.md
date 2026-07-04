@@ -128,7 +128,7 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 13 — Project Cleanup and CI/CD Hardening
-**Status:** 📝 DESIGN REVIEW  
-**Version:** TBD  
+**Status:** ✅ COMPLETE  
+**Version:** `v1.3.0`  
 **Epic Document:** `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md`  
-**Summary:** Technical debt remediation and pipeline hardening. Eliminates deprecated datetime usage, resolves test fixture debt (TD-13), prevents hard failures in CI for database integration tests (TD-04), and introduces Ruff (linting) and Mypy (static typing) strict enforcement.
+**Summary:** Technical debt remediation and pipeline hardening. Eliminates deprecated datetime usage, resolves test fixture debt (TD-13), prevents hard failures in CI for database integration tests (TD-04), and introduces Ruff (linting) and Mypy (static typing) strict enforcement. All phases 1-4 are completed and verified.

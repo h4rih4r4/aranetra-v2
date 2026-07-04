@@ -1,21 +1,19 @@
 from uuid import UUID
-from typing import Any
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.schemas import InvestigationTimelineReadResponse, TimelineEntryReadResponse
+from app.engine.investigation.correlator import CorrelationEngine
+from app.engine.investigation.extractor import EvidenceExtractorFactory
+from app.engine.investigation.mitre.mapper import MitreMapper
+from app.engine.investigation.narrative.engine import NarrativeEngine
+from app.engine.investigation.ownership.engine import OwnershipEngine
+from app.engine.investigation.timeline.engine import TimelineEngine
 from app.models.attack_story import AttackStory, StoryEvidence
 from app.models.evidence import Evidence
 from app.models.investigation_audit import InvestigationOwnershipAssignment
-from app.api.schemas import InvestigationTimelineReadResponse, TimelineEntryReadResponse
-
 from app.models.stubs import Alert
-from app.engine.investigation.extractor import EvidenceExtractorFactory
-from app.engine.investigation.correlator import CorrelationEngine
-from app.engine.investigation.timeline.engine import TimelineEngine
-from app.engine.investigation.narrative.engine import NarrativeEngine
-from app.engine.investigation.mitre.mapper import MitreMapper
-from app.engine.investigation.ownership.engine import OwnershipEngine
-from app.engine.investigation.ownership.types import OwnershipDecision
 
 
 def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
@@ -76,9 +74,7 @@ def create_investigation(raw_alert: dict, db_session: Session) -> UUID:
             new_persisted_evidence = timeline_engine._persister.persist(clusters, db_session)
 
             # B. Rebuild timeline
-            timeline = timeline_engine.rebuild_story_timeline(
-                winning_story_id, new_persisted_evidence, db_session
-            )
+            timeline = timeline_engine.rebuild_story_timeline(winning_story_id, new_persisted_evidence, db_session)
 
             # C. Regenerate narrative
             story = narrative_engine.regenerate_story(winning_story_id, timeline, db_session)

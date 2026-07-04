@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import List
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -50,7 +49,7 @@ class TimelineEngine:
 
     def build(
         self,
-        clusters: List[EvidenceCluster],
+        clusters: list[EvidenceCluster],
         db_session: Session,
     ) -> InvestigationTimelineSchema:
         """Build an InvestigationTimelineSchema from correlation output.
@@ -74,9 +73,9 @@ class TimelineEngine:
 
     def persist_evidence(
         self,
-        clusters: List[EvidenceCluster],
+        clusters: list[EvidenceCluster],
         db_session: Session,
-    ) -> List[PersistedEvidence]:
+    ) -> list[PersistedEvidence]:
         """Persist evidence from correlation clusters without assembling a timeline.
 
         Used by the appended-investigation branch of WazuhIngestionService, where
@@ -91,11 +90,10 @@ class TimelineEngine:
         """
         return self._persister.persist(clusters, db_session)
 
-
     def rebuild_story_timeline(
         self,
         story_id: UUID,
-        new_persisted_evidence: List[PersistedEvidence],
+        new_persisted_evidence: list[PersistedEvidence],
         db_session: Session,
     ) -> InvestigationTimelineSchema:
         """Reconstruct the timeline for an existing story when new evidence is appended.
@@ -105,25 +103,17 @@ class TimelineEngine:
         the StoryEvidence mapping table in-place.
         """
         # 1. Load existing StoryEvidence rows for story_id
-        story_evidence_rows = (
-            db_session.query(StoryEvidence)
-            .filter(StoryEvidence.story_id == story_id)
-            .all()
-        )
+        story_evidence_rows = db_session.query(StoryEvidence).filter(StoryEvidence.story_id == story_id).all()
 
         # 2. Load corresponding Evidence rows
         existing_evidence_ids = [se.evidence_id for se in story_evidence_rows]
         if existing_evidence_ids:
-            existing_evidence = (
-                db_session.query(Evidence)
-                .filter(Evidence.id.in_(existing_evidence_ids))
-                .all()
-            )
+            existing_evidence = db_session.query(Evidence).filter(Evidence.id.in_(existing_evidence_ids)).all()
         else:
             existing_evidence = []
 
         # 3. Convert existing rows into PersistedEvidence objects
-        existing_persisted: List[PersistedEvidence] = []
+        existing_persisted: list[PersistedEvidence] = []
         for ev in existing_evidence:
             original_dict = {
                 "source_alert_id": ev.source_alert_id,
@@ -147,7 +137,7 @@ class TimelineEngine:
 
         # 4. Merge existing and new evidence (guard against duplicates)
         seen_ids = set()
-        merged: List[PersistedEvidence] = []
+        merged: list[PersistedEvidence] = []
 
         for pe in existing_persisted:
             if pe.evidence_id not in seen_ids:

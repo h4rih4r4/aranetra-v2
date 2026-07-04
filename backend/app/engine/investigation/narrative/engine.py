@@ -1,10 +1,10 @@
-from typing import Optional
 from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from app.engine.investigation.narrative.client import BaseAIClient, RuleBasedAIClient
-from app.engine.investigation.narrative.validator import NarrativeValidator
 from app.engine.investigation.narrative.persister import StoryPersister
+from app.engine.investigation.narrative.validator import NarrativeValidator
 from app.models.attack_story import AttackStory
 from app.schemas.timeline import InvestigationTimelineSchema
 
@@ -14,9 +14,9 @@ class NarrativeEngine:
 
     def __init__(
         self,
-        ai_client: Optional[BaseAIClient] = None,
-        validator: Optional[NarrativeValidator] = None,
-        persister: Optional[StoryPersister] = None,
+        ai_client: BaseAIClient | None = None,
+        validator: NarrativeValidator | None = None,
+        persister: StoryPersister | None = None,
     ):
         """Initializes the NarrativeEngine with dependencies.
 

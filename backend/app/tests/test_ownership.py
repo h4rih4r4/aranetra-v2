@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 import pytest
 
@@ -29,7 +29,7 @@ def make_cluster(
     item = EvidenceItem(
         source_alert_id=uuid.uuid4(),
         type=type,
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         host_id=host_id,
         user_id=user_id,
         ip_address=ip_address,
@@ -57,7 +57,7 @@ def test_candidate_discovery_success(mock_session):
         id=uuid.uuid4(),
         title="Test Story",
         investigation_state=InvestigationState.active,
-        updated_at=datetime.utcnow(),
+        updated_at=datetime.now(timezone.utc),
     )
 
     # Setup session query mock to return our story
@@ -194,7 +194,7 @@ def test_scoring_engine_hybrid_score(mock_session):
     scorer = ScoringEngine()
     cluster = make_cluster(user_id="alice", host_id="host-1")
 
-    story_a = AttackStory(id=uuid.uuid4(), updated_at=datetime.utcnow())
+    story_a = AttackStory(id=uuid.uuid4(), updated_at=datetime.now(timezone.utc))
     candidate_a = CandidateStory(story=story_a, hard_match_rules=["HM-02"])
 
     existing_evidence = Evidence(user_id="alice", host_id="host-1")
@@ -216,7 +216,7 @@ def test_scoring_engine_tie_break(mock_session):
     scorer = ScoringEngine()
     cluster = make_cluster(user_id="alice", host_id="host-1")
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     story_older = AttackStory(id=uuid.UUID("11111111-1111-1111-1111-111111111111"), updated_at=now - timedelta(minutes=5))
     story_newer = AttackStory(id=uuid.UUID("22222222-2222-2222-2222-222222222222"), updated_at=now)
 
@@ -263,7 +263,7 @@ def test_ownership_engine_outcome_appended(mock_session):
         id=uuid.uuid4(),
         title="Test Story",
         investigation_state=InvestigationState.active,
-        updated_at=datetime.utcnow(),
+        updated_at=datetime.now(timezone.utc),
     )
 
     with patch.object(CandidateDiscovery, "discover", return_value=[story]), \
