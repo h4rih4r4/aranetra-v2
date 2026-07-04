@@ -24,21 +24,21 @@ const StoryPanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
       {data && (
         <div className="space-y-6">
           {/* Narrative */}
-          <div className="prose prose-sm max-w-none text-gray-700 leading-relaxed">
+          <div className="text-sm text-gray-300 leading-relaxed">
             <p className="whitespace-pre-wrap">{data.narrative}</p>
           </div>
 
           {/* Severity / Confidence row */}
-          <div className="flex items-center gap-4 pt-2 border-t border-gray-100">
+          <div className="flex items-center gap-4 pt-2 border-t border-gray-800">
             <div className="text-xs text-gray-500">
               Confidence:{' '}
-              <span className="font-semibold text-gray-800">
+              <span className="font-semibold text-gray-200">
                 {Math.round(data.confidence * 100)}%
               </span>
             </div>
             <div className="text-xs text-gray-500">
               Status:{' '}
-              <span className="font-semibold text-gray-800 capitalize">{data.status}</span>
+              <span className="font-semibold text-gray-200 capitalize">{data.status}</span>
             </div>
           </div>
 
@@ -47,7 +47,7 @@ const StoryPanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
             <div>
               <button
                 onClick={() => setReasoningOpen((o) => !o)}
-                className="flex items-center gap-2 text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                className="flex items-center gap-2 text-sm font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
               >
                 <svg
                   className={`w-4 h-4 transition-transform ${reasoningOpen ? 'rotate-90' : ''}`}
@@ -63,10 +63,10 @@ const StoryPanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
               {reasoningOpen && (
                 <div className="mt-3 space-y-3">
                   {data.reasonings.map((r) => (
-                    <div key={r.id} className="border-l-4 border-indigo-200 bg-indigo-50 rounded-r-lg p-4">
-                      <p className="text-sm text-indigo-900 font-medium leading-snug">{r.claim}</p>
+                    <div key={r.id} className="border-l-4 border-indigo-700 bg-indigo-900/30 rounded-r-lg p-4">
+                      <p className="text-sm text-indigo-200 font-medium leading-snug">{r.claim}</p>
                       <div className="mt-2 flex items-center gap-3">
-                        <span className="text-xs bg-indigo-100 text-indigo-700 font-semibold px-2 py-0.5 rounded-full border border-indigo-200">
+                        <span className="text-xs bg-indigo-900/60 text-indigo-300 font-semibold px-2 py-0.5 rounded-full border border-indigo-700">
                           {Math.round(r.confidence * 100)}% confidence
                         </span>
                         {r.supporting_evidence_ids && r.supporting_evidence_ids.length > 0 && (
@@ -75,7 +75,7 @@ const StoryPanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
                               <a
                                 key={eid}
                                 href={`#evidence-${eid}`}
-                                className="text-xs bg-gray-100 text-gray-600 font-mono px-2 py-0.5 rounded border border-gray-200 hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
+                                className="text-xs bg-gray-800 text-gray-400 font-mono px-2 py-0.5 rounded border border-gray-700 hover:bg-indigo-900/40 hover:text-indigo-300 transition-colors"
                                 title="Jump to evidence"
                               >
                                 {eid.slice(0, 8)}…

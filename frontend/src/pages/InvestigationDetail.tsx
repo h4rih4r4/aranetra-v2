@@ -30,7 +30,7 @@ const InvestigationDetail: React.FC = () => {
       <div>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-medium mb-4 transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm text-indigo-400 hover:text-indigo-300 font-medium mb-4 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -40,13 +40,13 @@ const InvestigationDetail: React.FC = () => {
 
         {summary.isLoading && (
           <div className="animate-pulse space-y-2">
-            <div className="h-8 bg-gray-200 rounded w-1/2" />
-            <div className="h-4 bg-gray-100 rounded w-1/3" />
+            <div className="h-7 bg-gray-800 rounded w-1/2" />
+            <div className="h-4 bg-gray-800 rounded w-1/3" />
           </div>
         )}
 
         {summary.isError && !summary.isLoading && (
-          <div className="text-red-600 text-sm">
+          <div className="text-red-400 text-sm">
             Failed to load investigation header.{' '}
             <button onClick={() => summary.refetch()} className="underline">Retry</button>
           </div>
@@ -55,25 +55,25 @@ const InvestigationDetail: React.FC = () => {
         {summary.data && (
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight leading-tight">
+              <h1 className="text-xl font-bold text-white tracking-tight leading-tight">
                 {summary.data.title}
               </h1>
-              <p className="mt-1 text-xs text-gray-400 font-mono">{safeId}</p>
+              <p className="mt-1 text-xs text-gray-600 font-mono">{safeId}</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <SeverityBadge severity={summary.data.severity} size="md" />
               <div className="flex items-center gap-2">
-                <div className="w-20 bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div className="w-20 bg-gray-700 rounded-full h-2 overflow-hidden">
                   <div
                     className="bg-indigo-500 h-2 rounded-full"
                     style={{ width: `${Math.round(summary.data.confidence * 100)}%` }}
                   />
                 </div>
-                <span className="text-sm font-semibold text-gray-700">
+                <span className="text-sm font-semibold text-gray-300">
                   {Math.round(summary.data.confidence * 100)}%
                 </span>
               </div>
-              <span className="text-xs bg-gray-100 text-gray-700 border border-gray-200 px-3 py-1 rounded-full font-medium capitalize">
+              <span className="text-xs bg-gray-800 text-gray-400 border border-gray-700 px-3 py-1 rounded-full font-medium capitalize">
                 {summary.data.status}
               </span>
             </div>
@@ -90,7 +90,7 @@ const InvestigationDetail: React.FC = () => {
         onRetry={() => story.refetch()}
       />
 
-      {/* ── Timeline + Evidence side by side on large screens ──────── */}
+      {/* ── Timeline + MITRE side by side ───────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <TimelinePanel
           data={timeline.data}

@@ -9,28 +9,56 @@ import type {
   EvidenceResponse
 } from './types';
 
-// In production, this should come from environment variables.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-const API_KEY = import.meta.env.VITE_API_KEY || 'SECRET_API_KEY';
+
+export const TOKEN_KEY = 'aranetra_access_token';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
 });
 
-// Inject API key into all requests
+// Inject JWT Bearer token from localStorage
 apiClient.interceptors.request.use((config) => {
-  config.headers['X-API-Key'] = API_KEY;
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
   return config;
 });
+
+// On 401, clear token and redirect to login
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+export const authApi = {
+  login: async (username: string, password: string): Promise<string> => {
+    const form = new FormData();
+    form.append('username', username);
+    form.append('password', password);
+    const { data } = await axios.post<{ access_token: string }>(
+      `${API_BASE_URL}/auth/token`,
+      form,
+    );
+    return data.access_token;
+  },
+};
 
 export const api = {
   getHealth: async (): Promise<HealthResponse> => {
     const { data } = await apiClient.get<HealthResponse>('/health');
     return data;
   },
-  
+
   getInvestigations: async (limit: number = 50): Promise<InvestigationListResponse[]> => {
-    const { data } = await apiClient.get<InvestigationListResponse[]>('/investigations', {
+    const { data } = await apiClient.get<InvestigationListResponse[]>('/investigations/', {
       params: { limit }
     });
     return data;

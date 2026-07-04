@@ -11,12 +11,12 @@ interface Props {
 }
 
 const typeBadgeColor: Record<string, string> = {
-  process:  'bg-purple-100 text-purple-800 border-purple-200',
-  network:  'bg-blue-100 text-blue-800 border-blue-200',
-  file:     'bg-orange-100 text-orange-800 border-orange-200',
-  auth:     'bg-red-100 text-red-800 border-red-200',
-  dns:      'bg-teal-100 text-teal-800 border-teal-200',
-  registry: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  process:  'bg-purple-900/50 text-purple-300 border-purple-700',
+  network:  'bg-blue-900/50 text-blue-300 border-blue-700',
+  file:     'bg-orange-900/50 text-orange-300 border-orange-700',
+  auth:     'bg-red-900/50 text-red-300 border-red-700',
+  dns:      'bg-teal-900/50 text-teal-300 border-teal-700',
+  registry: 'bg-yellow-900/50 text-yellow-300 border-yellow-700',
 };
 
 const getPrimary = (ev: EvidenceResponse): string =>
@@ -24,39 +24,43 @@ const getPrimary = (ev: EvidenceResponse): string =>
 
 const EvidenceRow: React.FC<{ ev: EvidenceResponse; index: number }> = ({ ev, index }) => {
   const [open, setOpen] = useState(false);
-  const badgeColor = typeBadgeColor[ev.type?.toLowerCase()] ?? 'bg-gray-100 text-gray-700 border-gray-200';
+  const badgeColor = typeBadgeColor[ev.type?.toLowerCase()] ?? 'bg-gray-800 text-gray-300 border-gray-600';
 
   return (
     <>
       <tr
         id={`evidence-${ev.id}`}
         onClick={() => setOpen((o) => !o)}
-        className={`border-b border-gray-100 cursor-pointer transition-colors ${
-          open ? 'bg-indigo-50' : index % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-50/50 hover:bg-gray-100'
+        className={`border-b border-gray-800 cursor-pointer transition-colors ${
+          open
+            ? 'bg-indigo-900/20'
+            : index % 2 === 0
+            ? 'bg-gray-900 hover:bg-gray-800/60'
+            : 'bg-gray-900/50 hover:bg-gray-800/60'
         }`}
       >
-        <td className="px-4 py-3 text-xs text-gray-400 font-mono w-8">{index + 1}</td>
+        <td className="px-4 py-3 text-xs text-gray-600 font-mono w-8">{index + 1}</td>
         <td className="px-4 py-3">
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${badgeColor}`}>
             {ev.type?.toUpperCase()}
           </span>
         </td>
-        <td className="px-4 py-3 text-xs text-gray-600 font-mono">{ev.host_id ?? '—'}</td>
-        <td className="px-4 py-3 text-xs text-gray-600">{ev.user_id ?? '—'}</td>
-        <td className="px-4 py-3 text-sm text-gray-900 font-mono font-semibold max-w-xs truncate">
+        <td className="px-4 py-3 text-xs text-gray-400 font-mono">{ev.host_id ?? '—'}</td>
+        <td className="px-4 py-3 text-xs text-gray-400">{ev.user_id ?? '—'}</td>
+        <td className="px-4 py-3 text-sm text-gray-200 font-mono font-semibold max-w-xs truncate">
           {getPrimary(ev)}
         </td>
-        <td className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap">
+        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
           {ev.timestamp ? new Date(ev.timestamp).toLocaleString() : '—'}
         </td>
-        <td className="px-4 py-3 text-xs text-indigo-400">
+        <td className="px-4 py-3 text-xs text-indigo-500">
           {open ? '▲' : '▼'}
         </td>
       </tr>
       {open && (
-        <tr className="bg-gray-900">
+        <tr className="bg-gray-950 border-b border-gray-800">
           <td colSpan={7} className="px-6 py-4">
-            <pre className="text-green-300 text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">
+            <pre className="text-green-400 text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">
               {JSON.stringify(
                 {
                   id: ev.id,
@@ -98,7 +102,7 @@ const EvidencePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRet
             <div className="overflow-x-auto -mx-6 -mb-6">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                  <tr className="bg-gray-800/60 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-800">
                     <th className="px-4 py-3">#</th>
                     <th className="px-4 py-3">Type</th>
                     <th className="px-4 py-3">Host</th>
@@ -114,12 +118,12 @@ const EvidencePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRet
                   ))}
                 </tbody>
               </table>
-              <div className="px-6 py-3 bg-gray-50 border-t border-gray-200 text-xs text-gray-400 text-right">
+              <div className="px-6 py-3 bg-gray-900/50 border-t border-gray-800 text-xs text-gray-500 text-right">
                 {data.length} evidence item{data.length !== 1 ? 's' : ''} · Click any row to expand raw data
               </div>
             </div>
           ) : (
-            <p className="text-sm text-gray-400">No evidence records found for this investigation.</p>
+            <p className="text-sm text-gray-500">No evidence records found for this investigation.</p>
           )}
         </>
       )}

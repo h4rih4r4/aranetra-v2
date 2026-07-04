@@ -28,7 +28,7 @@ const MitrePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
                 return (
                   <div
                     key={mapping.id}
-                    className="border-l-4 border-orange-400 bg-orange-50 rounded-r-xl p-4 flex flex-col gap-3"
+                    className="border-l-4 border-orange-600 bg-orange-900/20 rounded-r-xl p-4 flex flex-col gap-3"
                   >
                     {/* Technique ID */}
                     <div>
@@ -36,7 +36,7 @@ const MitrePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
                         href={`https://attack.mitre.org/techniques/${mapping.technique_id.replace('.', '/')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-mono text-lg font-bold text-orange-700 hover:text-orange-900 hover:underline transition-colors"
+                        className="font-mono text-lg font-bold text-orange-300 hover:text-orange-200 hover:underline transition-colors"
                       >
                         {mapping.technique_id}
                       </a>
@@ -46,11 +46,11 @@ const MitrePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs text-gray-500 font-medium">Confidence</span>
-                        <span className="text-xs font-semibold text-gray-700">{pct}%</span>
+                        <span className="text-xs font-semibold text-gray-300">{pct}%</span>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                      <div className="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
                         <div
-                          className="bg-orange-400 h-2 rounded-full transition-all"
+                          className="bg-orange-500 h-2 rounded-full transition-all"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -60,7 +60,7 @@ const MitrePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
                     {mapping.evidence_ids && mapping.evidence_ids.length > 0 && (
                       <p className="text-xs text-gray-500">
                         Supported by{' '}
-                        <span className="font-semibold text-gray-700">
+                        <span className="font-semibold text-gray-300">
                           {mapping.evidence_ids.length}
                         </span>{' '}
                         evidence item{mapping.evidence_ids.length !== 1 ? 's' : ''}
@@ -71,7 +71,7 @@ const MitrePanel: React.FC<Props> = ({ data, isLoading, isError, error, onRetry 
               })}
             </div>
           ) : (
-            <p className="text-sm text-gray-400">No MITRE mappings available for this investigation.</p>
+            <p className="text-sm text-gray-500">No MITRE mappings available for this investigation.</p>
           )}
         </>
       )}

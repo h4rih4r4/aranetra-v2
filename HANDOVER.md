@@ -54,20 +54,27 @@ Raw Alert
 
 ## What Was Done In The Last Session
 
-**Epic 13 — Phase 4: Static Analysis Enforcement**
+**Live Wazuh Integration End-to-End Validation + AuthExtractor Bug Fix**
 
-1. **Ruff Integration & Format Verification:** Integrated `Ruff` for linting and formatting. Configured centralized rules in `pyproject.toml` targeting Python 3.12 syntax and formatting standards.
-2. **Linting Remediation:** Cleaned up all linting issues in the production `app/` directory (e.g. exception re-raising, strict zip usage, unused/undefined imports). Used `# noqa: E712` strategically for SQLAlchemy boolean filters.
-3. **Mypy Strict Verification:** Configured `Mypy` with strict checks. Scoped strict type-checking to the core data-flow pipeline boundaries (`EvidenceItem`, `EvidenceCluster`, `InvestigationTimelineSchema`).
-4. **Mypy Legacy Overrides:** Registered per-module overrides in `pyproject.toml` to ignore legacy/untyped code regions, avoiding invasive refactoring in compliance with the epic rollback limits.
-5. **Validation & Test Runs:** Ran the full backend pytest suite (296 tests) to verify no regressions were introduced.
-6. **Documentation Sync:** Updated `HANDOVER.md`, `project_state.md`, and `roadmap.md` to reflect Epic 13 completion.
+1. **Connected to live Wazuh deployment:** Verified Wazuh Indexer reachability (`https://localhost:9200`), authenticated with `admin` credentials, confirmed agent `DESKTOP-AAGCUQJ` (ID 009) is enrolled and active.
+2. **Configured and started Aranetra backend:** Backend running at `http://127.0.0.1:8000`. Wazuh poller scheduler confirmed active.
+3. **Generated live Windows failed logon events (Event ID 4625):** Used `smbclient` to trigger repeated NTLM logon failures from Laptop A → Laptop B.
+4. **Verified end-to-end ingestion pipeline:** Poller retrieved alerts from Wazuh Indexer, normalizer converted them to `EvidenceItem` dicts, `WazuhIngestionService` persisted evidence and drove the full pipeline (Correlation → Timeline → Narrative → MITRE).
+5. **Identified and fixed AuthExtractor bug (TD-18):** Windows logon failure alerts carry a raw hex status code (`0xc000006d`) in `eventdata.status`. The extractor was setting `data['status'] = '0xc000006d'`, which did not match the MITRE rule requiring `status == 'failed'`, so MITRE mapping was silently skipped. **Fix:** Re-ordered status extraction logic in `backend/app/engine/investigation/extractors/auth.py` to derive `'failed'`/`'success'` from the rule description first (reliable), falling back to the raw hex only if the description is inconclusive.
+6. **Verified fix:** Restarted backend, triggered another logon failure. Evidence `status='failed'` confirmed in DB. MITRE mapping `T1110` (Brute Force) created correctly.
+7. **Full REST API verified:** `GET /health`, `GET /health/wazuh`, `GET /investigations/`, `GET /investigations/{id}`, `GET /investigations/{id}/timeline` — all returned correct data via JWT-authenticated requests.
+8. **277 tests pass, 19 skipped** — no regressions from the `auth.py` change.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 14 Planning & Design
+### Priority 1 — Backfill MITRE for early evidence rows
+The first two evidence rows ingested before the fix (`aranetra-test-user`, `aranetra-test-user-2`) have `status=0xc000006d` in the DB and therefore did NOT produce MITRE mappings. Two options:
+- **Option A (recommended):** Accept as a known data quality artefact — the story already has correct MITRE mappings from subsequent evidence. No code change required.
+- **Option B:** Run a one-off migration script to update `data->>'status'` for those two rows to `'failed'` and re-run `MitreMapper.refresh_mappings()`. Requires an ADR since it touches persisted data.
+
+### Priority 2 — Epic 14 Planning & Design
 - Create epic document `docs/epics/epic_14_name.md` for the next planned platform epic before starting implementation (governance Rule 0).
 - Propose schema updates/ADRs as required in `docs/decisions.md`.
 
@@ -111,6 +118,7 @@ Raw Alert
 | TD-14 | MEDIUM | RegistryExtractor schema drift. Maps fields to target_object/image instead of standard file_path/process_name. |
 | TD-15 | LOW | `EvidenceItem` and `Evidence` ORM share the same column surface but are maintained separately (accepted trade-off, ADR-009). |
 | TD-17 | LOW | Mypy type checking errors suppressed for legacy modules via overrides in pyproject.toml |
+| TD-18 | LOW | **RESOLVED** — AuthExtractor now derives status from rule description before falling back to raw hex code. Two early evidence rows in live DB retain `0xc000006d` in data column (pre-fix). |
 
 Full table: `docs/project_state.md` → "Open Technical Debt"
 
@@ -161,4 +169,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-07-04*
+*Last updated: 2026-07-04 (Live Wazuh validation complete — AuthExtractor fix applied)*

@@ -36,12 +36,31 @@ async def lifespan(app: FastAPI):
             checkpoint = CheckpointStore(settings.WAZUH_CHECKPOINT_FILE)
             ingestion_service = WazuhIngestionService()
 
+            # Query only rule IDs supported by EvidenceExtractorFactory.
+            # match_all would retrieve ~100k alerts and skip all of them.
+            _SUPPORTED_RULE_IDS = [
+                # Process creation (Sysmon 1, Auditd)
+                "61603", "92651", "80792",
+                # Network connection (Sysmon 3, Suricata)
+                "61605", "86601", "86602",
+                # File integrity (Syscheck, Sysmon 11)
+                "61613",
+                # Registry (Sysmon 12/13/14)
+                "61614", "61615", "61616",
+                # Authentication (PAM, SSH, Windows Logon)
+                "5503", "5504", "5710", "5712", "5715", "5716", "60106", "60122",
+                # DNS (Sysmon 22)
+                "61622",
+            ]
+            _supported_query = {"terms": {"rule.id": _SUPPORTED_RULE_IDS}}
+
             poller = WazuhPoller(
                 client=client,
                 normalizer=normalizer,
                 checkpoint=checkpoint,
                 on_evidence=ingestion_service,
                 batch_size=settings.WAZUH_PAGE_SIZE,
+                query=_supported_query,
             )
 
             scheduler = PollScheduler(

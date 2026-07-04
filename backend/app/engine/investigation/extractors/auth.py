@@ -65,12 +65,12 @@ class AuthExtractor(BaseExtractor):
 
         # Try to extract status
         rule_desc = alert.get("rule", {}).get("description", "").lower()
-        if "status" in eventdata:
-            extracted_data["status"] = eventdata["status"]
+        if "fail" in rule_desc or "invalid" in rule_desc:
+            extracted_data["status"] = "failed"
         elif "success" in rule_desc:
             extracted_data["status"] = "success"
-        elif "fail" in rule_desc or "invalid" in rule_desc:
-            extracted_data["status"] = "failed"
+        elif "status" in eventdata:
+            extracted_data["status"] = eventdata["status"]
 
         # Domain if present
         if "targetDomainName" in eventdata:
