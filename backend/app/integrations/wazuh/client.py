@@ -2,7 +2,8 @@
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 import httpx
 
 from app.integrations.wazuh.config import wazuh_settings
@@ -11,6 +12,7 @@ from app.integrations.wazuh.exceptions import (
     WazuhAuthenticationError,
     WazuhConfigurationError,
     WazuhConnectionError,
+    WazuhError,
     WazuhTimeoutError,
 )
 from app.integrations.wazuh.models import HealthStatus, WazuhAlertMinimal
@@ -53,9 +55,7 @@ class _RetryPolicy:
             except httpx.HTTPStatusError as exc:
                 # Map credentials rejection immediately (do not retry 401/403)
                 if exc.response.status_code in (401, 403):
-                    raise WazuhAuthenticationError(
-                        f"Authentication rejected: {exc.response.text}"
-                    ) from exc
+                    raise WazuhAuthenticationError(f"Authentication rejected: {exc.response.text}") from exc
 
                 # Retry on transient server errors (5xx)
                 if exc.response.status_code >= 500:
@@ -96,12 +96,11 @@ class _RetryPolicy:
 class WazuhIndexerClient:
     """Client for querying the Wazuh Indexer (OpenSearch)."""
 
-    def __init__(self, transport: Optional[httpx.Client] = None) -> None:
+    def __init__(self, transport: httpx.Client | None = None) -> None:
         # Fail fast at instantiation time if settings are unconfigured
         if not wazuh_settings.username or not wazuh_settings.password:
             raise WazuhConfigurationError(
-                "Wazuh integration is not configured. "
-                "Ensure WAZUH_USERNAME and WAZUH_PASSWORD are set."
+                "Wazuh integration is not configured. Ensure WAZUH_USERNAME and WAZUH_PASSWORD are set."
             )
 
         self.base_url = wazuh_settings.indexer_url.rstrip("/")
@@ -124,10 +123,10 @@ class WazuhIndexerClient:
     def _execute_search(
         self,
         query: dict,
-        indices: str | List[str],
-        size: Optional[int],
-        search_after: Optional[list],
-    ) -> List[Dict[str, Any]]:
+        indices: str | list[str],
+        size: int | None,
+        search_after: list | None,
+    ) -> list[dict[str, Any]]:
         """Build and execute a search request; return raw hits list.
 
         Shared by search_alerts() and search_alerts_raw().
@@ -144,7 +143,7 @@ class WazuhIndexerClient:
             Raw list of hit dicts from ``data['hits']['hits']``.
         """
         size = size or wazuh_settings.page_size
-        body: Dict[str, Any] = {
+        body: dict[str, Any] = {
             "query": query,
             "size": size,
             "sort": [{"timestamp": "asc"}, {"_id": "asc"}],
@@ -174,8 +173,8 @@ class WazuhIndexerClient:
         reachable = False
         authenticated = False
         tls_valid = True
-        version: Optional[str] = None
-        message: Optional[str] = None
+        version: str | None = None
+        message: str | None = None
 
         start_time = time.perf_counter()
         try:
@@ -207,7 +206,7 @@ class WazuhIndexerClient:
             message=message,
         )
 
-    def get_alert_indices(self, pattern: str = "wazuh-alerts-*") -> List[str]:
+    def get_alert_indices(self, pattern: str = "wazuh-alerts-*") -> list[str]:
         """Discover available Wazuh alert indices.
 
         Args:
@@ -228,10 +227,10 @@ class WazuhIndexerClient:
     def search_alerts(
         self,
         query: dict,
-        indices: str | List[str] = "wazuh-alerts-*",
-        size: Optional[int] = None,
-        search_after: Optional[list] = None,
-    ) -> List[WazuhAlertMinimal]:
+        indices: str | list[str] = "wazuh-alerts-*",
+        size: int | None = None,
+        search_after: list | None = None,
+    ) -> list[WazuhAlertMinimal]:
         """Query indexer matches from the specified indices.
 
         Args:
@@ -276,10 +275,10 @@ class WazuhIndexerClient:
     def search_alerts_raw(
         self,
         query: dict,
-        indices: str | List[str] = "wazuh-alerts-*",
-        size: Optional[int] = None,
-        search_after: Optional[list] = None,
-    ) -> List[Dict[str, Any]]:
+        indices: str | list[str] = "wazuh-alerts-*",
+        size: int | None = None,
+        search_after: list | None = None,
+    ) -> list[dict[str, Any]]:
         """Fetch raw OpenSearch hits for use by WazuhPoller.
 
         Unlike search_alerts(), this preserves the full ``_source`` dict
@@ -301,16 +300,18 @@ class WazuhIndexerClient:
         hits = self._execute_search(query, indices, size, search_after)
 
         # Inject _id into _source so the normalizer can read it as a fallback identifier
-        result: List[Dict[str, Any]] = []
+        result: list[dict[str, Any]] = []
         for hit in hits:
             source = dict(hit.get("_source", {}))
             source["_id"] = hit.get("_id")
-            result.append({
-                "_id": hit.get("_id"),
-                "_index": hit.get("_index"),
-                "_source": source,
-                "sort": hit.get("sort", []),
-            })
+            result.append(
+                {
+                    "_id": hit.get("_id"),
+                    "_index": hit.get("_index"),
+                    "_source": source,
+                    "sort": hit.get("sort", []),
+                }
+            )
 
         logger.debug("search_alerts_raw: received %d hits from %s", len(result), index_path)
         return result

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from collections import defaultdict
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -9,11 +8,10 @@ from app.models.evidence import Evidence
 from app.schemas.correlation import EvidenceCluster
 from app.schemas.timeline import PersistedEvidence
 
-
 # De-duplication key: a tuple that uniquely identifies one logical evidence event.
 # host_id is included to guard against two different hosts producing evidence
 # with the same (source_alert_id, type, timestamp) — see R-02 in the epic doc.
-_DedupKey = Tuple[str, str, Any, str]  # (source_alert_id, type, timestamp, host_id)
+_DedupKey = tuple[str, str, Any, str]  # (source_alert_id, type, timestamp, host_id)
 
 
 class EvidencePersister:
@@ -30,9 +28,7 @@ class EvidencePersister:
     - Does not mutate the input dicts.
     """
 
-    def persist(
-        self, clusters: List[EvidenceCluster], session: Session
-    ) -> List[PersistedEvidence]:
+    def persist(self, clusters: list[EvidenceCluster], session: Session) -> list[PersistedEvidence]:
         """Extract, validate, de-duplicate, insert, and return persisted evidence.
 
         Args:
@@ -50,7 +46,7 @@ class EvidencePersister:
         """
         # --- Phase 1: extract and validate ---
         # Map dedup_key -> (evidence_item, set_of_cluster_ids)
-        dedup: Dict[_DedupKey, Tuple[Any, List[str]]] = {}
+        dedup: dict[_DedupKey, tuple[Any, list[str]]] = {}
 
         for cluster in clusters:
             for ev in cluster.evidence_items:
@@ -82,7 +78,7 @@ class EvidencePersister:
         # Use individual session.add() + flush() so that SQLAlchemy populates
         # the 'id' attribute on each ORM instance after the flush.
         # bulk_insert_mappings does NOT populate instance attributes — OQ-02 resolved.
-        evidence_instances: List[Evidence] = []
+        evidence_instances: list[Evidence] = []
         for ev_item, _cluster_ids in dedup.values():
             instance = Evidence(
                 source_alert_id=ev_item.source_alert_id,
@@ -103,12 +99,12 @@ class EvidencePersister:
         session.flush()
 
         # --- Phase 3: pair instances with their provenance ---
-        results: List[PersistedEvidence] = []
+        results: list[PersistedEvidence] = []
         dedup_values = list(dedup.values())
-        for instance, (ev_item, cluster_ids) in zip(evidence_instances, dedup_values):
+        for instance, (ev_item, cluster_ids) in zip(evidence_instances, dedup_values, strict=False):
             results.append(
                 PersistedEvidence(
-                    original_dict=ev_item.model_dump(mode='python'),
+                    original_dict=ev_item.model_dump(mode="python"),
                     evidence_id=instance.id,
                     cluster_ids=cluster_ids,
                 )

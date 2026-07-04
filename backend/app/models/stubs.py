@@ -1,12 +1,16 @@
 import uuid
-from sqlalchemy import Column, String, Text, DateTime
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+
+from sqlalchemy import Column, DateTime, String
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.sql import func
+
 from app.models.base import Base
+
 
 class Alert(Base):
     """Stub for the legacy/external Alert table."""
-    __tablename__ = 'alerts'
+
+    __tablename__ = "alerts"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     raw_data = Column(JSONB)
@@ -15,7 +19,8 @@ class Alert(Base):
 
 class Incident(Base):
     """Stub for the legacy/external Incident table."""
-    __tablename__ = 'incidents'
+
+    __tablename__ = "incidents"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title = Column(String(500))

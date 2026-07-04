@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from typing import Dict, List, Set
 
 from app.models.attack_story import IncidentSeverity
 from app.models.evidence import EvidenceType
@@ -53,7 +52,7 @@ class RuleBasedAIClient(BaseAIClient):
         if timeline.entry_count == 0 or not timeline.entries:
             raise ValueError("An empty timeline cannot produce a valid, explainable AttackStory.")
 
-        claims: List[ClaimResult] = []
+        claims: list[ClaimResult] = []
         processed_entry_ids = set()
 
         # Group entries by cluster_id
@@ -72,19 +71,15 @@ class RuleBasedAIClient(BaseAIClient):
                 group_types = {e.type for e in group}
                 if group_types != {EvidenceType.auth, EvidenceType.process}:
                     has_high_chain = True
-                    
+
                 evidence_ids = [e.evidence_id for e in group]
-                
+
                 claim_text = f"An attack chain involving {len(group)} correlated events was detected."
                 hosts = list(dict.fromkeys([e.host_id for e in group if e.host_id]))
                 if hosts:
                     claim_text += f" Affected hosts: {', '.join(hosts)}."
 
-                claims.append(ClaimResult(
-                    claim=claim_text,
-                    confidence=0.9,
-                    supporting_evidence_ids=evidence_ids
-                ))
+                claims.append(ClaimResult(claim=claim_text, confidence=0.9, supporting_evidence_ids=evidence_ids))
                 for e in group:
                     processed_entry_ids.add(e.evidence_id)
 
@@ -127,17 +122,17 @@ class RuleBasedAIClient(BaseAIClient):
                 else:
                     claim_text = f"Suspicious activity of type {entry.type.value} observed on host '{entry.host_id}'."
                     conf = 0.5
-                    
-                claims.append(ClaimResult(
-                    claim=claim_text,
-                    confidence=conf,
-                    supporting_evidence_ids=[entry.evidence_id]
-                ))
+
+                claims.append(
+                    ClaimResult(claim=claim_text, confidence=conf, supporting_evidence_ids=[entry.evidence_id])
+                )
 
         # Severity derivation
         types_present = {e.type for e in timeline.entries}
-        failed_auth_count = sum(1 for e in timeline.entries if e.type == EvidenceType.auth and e.data.get("status") != "success")
-        
+        failed_auth_count = sum(
+            1 for e in timeline.entries if e.type == EvidenceType.auth and e.data.get("status") != "success"
+        )
+
         if has_high_chain:
             severity = IncidentSeverity.high
         elif EvidenceType.network in types_present:
@@ -153,23 +148,21 @@ class RuleBasedAIClient(BaseAIClient):
         overall_confidence = sum(c.confidence for c in claims) / len(claims) if claims else 0.0
 
         # Title generation
-        primary_host_id = timeline.entries[0].host_id if timeline.entries and timeline.entries[0].host_id else "unknown_host"
+        primary_host_id = (
+            timeline.entries[0].host_id if timeline.entries and timeline.entries[0].host_id else "unknown_host"
+        )
         first_timestamp = timeline.entries[0].timestamp if timeline.entries else "unknown_time"
         title = f"{severity.value.capitalize()} Attack Detected on {primary_host_id} at {first_timestamp}"
 
         # Narrative generation
         narrative_lines = [
             f"Investigation timeline analysis revealed a {severity.value} severity incident.",
-            "The following key activities were observed:"
+            "The following key activities were observed:",
         ]
         for c in claims:
             narrative_lines.append(f"- {c.claim}")
         narrative = "\n".join(narrative_lines)
 
         return NarrativeResult(
-            title=title,
-            narrative=narrative,
-            severity=severity,
-            confidence=overall_confidence,
-            claims=claims
+            title=title, narrative=narrative, severity=severity, confidence=overall_confidence, claims=claims
         )

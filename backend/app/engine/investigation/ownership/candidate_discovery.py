@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import List
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -30,7 +29,7 @@ class CandidateDiscovery:
         self,
         cluster: EvidenceCluster,
         session: Session,
-    ) -> List[AttackStory]:
+    ) -> list[AttackStory]:
         """
         Returns candidate stories that:
 
@@ -39,9 +38,7 @@ class CandidateDiscovery:
         - share at least one dimension (host_id, user_id, ip_address, hash)
           with any evidence item in the cluster.
         """
-        cutoff = datetime.now(timezone.utc) - timedelta(
-            hours=self.correlation_window_hours
-        )
+        cutoff = datetime.now(UTC) - timedelta(hours=self.correlation_window_hours)
 
         hosts = {item.host_id for item in cluster.evidence_items if item.host_id}
         users = {item.user_id for item in cluster.evidence_items if item.user_id}
@@ -73,12 +70,8 @@ class CandidateDiscovery:
                     ]
                 )
             )
-            .filter(
-                AttackStory.updated_at >= cutoff
-            )
-            .filter(
-                or_(*conditions)
-            )
+            .filter(AttackStory.updated_at >= cutoff)
+            .filter(or_(*conditions))
             .distinct()
             .all()
         )

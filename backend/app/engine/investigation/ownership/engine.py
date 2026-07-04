@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import List
-from uuid import UUID
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.models.attack_story import AttackStory, InvestigationState, StoryEvidence
-from app.models.evidence import Evidence
 from app.engine.investigation.ownership.candidate_discovery import CandidateDiscovery
 from app.engine.investigation.ownership.hard_match import HardMatchEvaluator
 from app.engine.investigation.ownership.scoring import ScoringEngine
-from app.engine.investigation.ownership.types import CandidateStory, OwnershipDecision
+from app.engine.investigation.ownership.types import OwnershipDecision
+from app.models.attack_story import AttackStory, InvestigationState, StoryEvidence
+from app.models.evidence import Evidence
 from app.schemas.correlation import EvidenceCluster
 
 
@@ -40,7 +38,7 @@ class OwnershipEngine:
         Returns an OwnershipDecision structure indicating whether the cluster
         should be appended to an existing investigation or if a new one is required.
         """
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=self.correlation_window_hours)
+        cutoff = datetime.now(UTC) - timedelta(hours=self.correlation_window_hours)
 
         # Stage 1: Candidate Discovery
         # Retrieve all active/investigating stories within the window to populate candidate_story_ids
@@ -54,9 +52,7 @@ class OwnershipEngine:
                     ]
                 )
             )
-            .filter(
-                AttackStory.updated_at >= cutoff
-            )
+            .filter(AttackStory.updated_at >= cutoff)
             .all()
         )
         candidate_story_ids = [row[0] for row in all_active_stories]

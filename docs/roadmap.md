@@ -128,9 +128,7 @@ Design → Implementation → Testing → Review → Documentation → Tag
 ---
 
 ### Epic 13 — Project Cleanup and CI/CD Hardening
-**Status:** 🚧 IN PROGRESS  
-**Version:** TBD  
+**Status:** ✅ COMPLETE  
+**Version:** `v1.3.0`  
 **Epic Document:** `docs/epics/epic_13_project_cleanup_and_cicd_hardening.md`  
-**Summary:** Technical debt remediation and pipeline hardening. Eliminates deprecated datetime usage, resolves test fixture debt (TD-13), prevents hard failures in CI for database integration tests (TD-04), and introduces Ruff (linting) and Mypy (static typing) strict enforcement.  
-**Completed phases:** Phase 1 (datetime migration, all `datetime.utcnow()` → `datetime.now(timezone.utc)`), Phase 2 (TD-13: shared `make_timeline_schema` fixture; `EvidenceCluster` removed from integration tests), Phase 3 (TD-04: `pytest.mark.integration` harness + environment-aware DB config with graceful skipping).  
-**Remaining:** Phase 4 (Ruff + Mypy enforcement).
+**Summary:** Technical debt remediation and pipeline hardening. Eliminates deprecated datetime usage, resolves test fixture debt (TD-13), prevents hard failures in CI for database integration tests (TD-04), and introduces Ruff (linting) and Mypy (static typing) strict enforcement. All phases 1-4 are completed and verified.

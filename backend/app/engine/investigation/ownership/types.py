@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from typing import List
 from uuid import UUID
 
 from app.models.attack_story import AttackStory
@@ -10,14 +9,14 @@ from app.schemas.correlation import EvidenceCluster
 class CandidateStory:
     story: AttackStory
     score: int = 0
-    hard_match_rules: List[str] = field(default_factory=list)
+    hard_match_rules: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
 class OwnershipDecision:
     cluster: EvidenceCluster
 
-    candidate_story_ids: List[UUID]
+    candidate_story_ids: list[UUID]
 
     winning_story_id: UUID | None
 
@@ -25,6 +24,6 @@ class OwnershipDecision:
 
     winning_score: int
 
-    hard_match_rules_fired: List[str]
+    hard_match_rules_fired: list[str]
 
     rejection_reason: str | None = None

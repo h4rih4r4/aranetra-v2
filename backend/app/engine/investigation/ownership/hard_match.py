@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import json
 import os
-from typing import List, Dict, Any
 
 from sqlalchemy.orm import Session
 
+from app.engine.investigation.ownership.types import CandidateStory
 from app.models.attack_story import AttackStory, StoryEvidence
 from app.models.evidence import Evidence
-from app.engine.investigation.ownership.types import CandidateStory
 from app.schemas.correlation import EvidenceCluster
 
 
@@ -41,20 +40,20 @@ class HardMatchEvaluator:
             )
             rules_path = os.path.abspath(rules_path)
 
-        with open(rules_path, "r") as f:
+        with open(rules_path) as f:
             self.rules = json.load(f)
 
     def evaluate(
         self,
-        candidates: List[AttackStory],
+        candidates: list[AttackStory],
         incoming: EvidenceCluster,
         session: Session,
-    ) -> List[CandidateStory]:
+    ) -> list[CandidateStory]:
         """
         Evaluates candidate stories. Only candidates that satisfy at least
         one Hard Match rule are returned, mapped to CandidateStory.
         """
-        results: List[CandidateStory] = []
+        results: list[CandidateStory] = []
 
         for story in candidates:
             # Query all evidence currently mapped to the candidate story
@@ -66,7 +65,7 @@ class HardMatchEvaluator:
                 .all()
             )
 
-            fired_rules: List[str] = []
+            fired_rules: list[str] = []
 
             # HM-01: IOC Match
             fired_rules.extend(self._evaluate_hm01(incoming, story_evidence))
@@ -90,8 +89,8 @@ class HardMatchEvaluator:
     def _evaluate_hm01(
         self,
         incoming: EvidenceCluster,
-        story_evidence: List[Evidence],
-    ) -> List[str]:
+        story_evidence: list[Evidence],
+    ) -> list[str]:
         fired = set()
         for item in incoming.evidence_items:
             if item.hash:
@@ -107,25 +106,21 @@ class HardMatchEvaluator:
     def _evaluate_hm02(
         self,
         incoming: EvidenceCluster,
-        story_evidence: List[Evidence],
-    ) -> List[str]:
+        story_evidence: list[Evidence],
+    ) -> list[str]:
         if not story_evidence:
             return []
 
         # Most recent evidence is the last element because of sequence_order sorting
         most_recent = story_evidence[-1]
-        most_recent_type_val = (
-            most_recent.type.value if hasattr(most_recent.type, "value") else str(most_recent.type)
-        )
+        most_recent_type_val = most_recent.type.value if hasattr(most_recent.type, "value") else str(most_recent.type)
 
         for item in incoming.evidence_items:
             # Must share the same host_id
             if not item.host_id or item.host_id != most_recent.host_id:
                 continue
 
-            incoming_type_val = (
-                item.type.value if hasattr(item.type, "value") else str(item.type)
-            )
+            incoming_type_val = item.type.value if hasattr(item.type, "value") else str(item.type)
 
             for rule in self.rules:
                 stages = rule.get("stages", [])
@@ -137,12 +132,10 @@ class HardMatchEvaluator:
     def _evaluate_hm03(
         self,
         incoming: EvidenceCluster,
-        story_evidence: List[Evidence],
-    ) -> List[str]:
+        story_evidence: list[Evidence],
+    ) -> list[str]:
         for item in incoming.evidence_items:
-            incoming_type_val = (
-                item.type.value if hasattr(item.type, "value") else str(item.type)
-            )
+            incoming_type_val = item.type.value if hasattr(item.type, "value") else str(item.type)
             if incoming_type_val != "process":
                 continue
 
@@ -151,9 +144,7 @@ class HardMatchEvaluator:
                 continue
 
             for e in story_evidence:
-                e_type_val = (
-                    e.type.value if hasattr(e.type, "value") else str(e.type)
-                )
+                e_type_val = e.type.value if hasattr(e.type, "value") else str(e.type)
                 if e_type_val == "process" and e.data:
                     image = e.data.get("image")
                     cmd_line = e.data.get("command_line")

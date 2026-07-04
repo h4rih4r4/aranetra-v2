@@ -16,8 +16,7 @@ import json
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 
 from app.integrations.wazuh.exceptions import CheckpointError
 
@@ -61,7 +60,7 @@ class CheckpointStore:
     # Public API
     # ------------------------------------------------------------------
 
-    def load(self) -> Optional[List]:
+    def load(self) -> list | None:
         """Read and validate the checkpoint file.
 
         Returns:
@@ -78,17 +77,14 @@ class CheckpointStore:
             return None
 
         try:
-            with open(self._path, "r", encoding="utf-8") as fh:
+            with open(self._path, encoding="utf-8") as fh:
                 raw = fh.read()
         except OSError as exc:
-            raise CheckpointError(
-                f"Cannot read checkpoint file '{self._path}': {exc}"
-            ) from exc
+            raise CheckpointError(f"Cannot read checkpoint file '{self._path}': {exc}") from exc
 
         if not raw.strip():
             raise CheckpointError(
-                f"Checkpoint file is empty: '{self._path}'. "
-                "Delete the file to start from the beginning."
+                f"Checkpoint file is empty: '{self._path}'. Delete the file to start from the beginning."
             )
 
         try:
@@ -109,14 +105,11 @@ class CheckpointStore:
 
         search_after = data.get("search_after")
         if search_after is None:
-            raise CheckpointError(
-                f"Checkpoint file is missing required field 'search_after': '{self._path}'."
-            )
+            raise CheckpointError(f"Checkpoint file is missing required field 'search_after': '{self._path}'.")
 
         if not isinstance(search_after, list):
             raise CheckpointError(
-                f"Checkpoint 'search_after' must be a list, got {type(search_after).__name__}: "
-                f"'{self._path}'."
+                f"Checkpoint 'search_after' must be a list, got {type(search_after).__name__}: '{self._path}'."
             )
 
         logger.debug(
@@ -126,7 +119,7 @@ class CheckpointStore:
         )
         return search_after
 
-    def save(self, search_after: List, index_pattern: str) -> None:
+    def save(self, search_after: list, index_pattern: str) -> None:
         """Atomically persist the new poll position.
 
         Uses temp-file + ``os.replace()`` for POSIX-atomic durability.
@@ -145,12 +138,12 @@ class CheckpointStore:
         payload = {
             "schema_version": 1,
             "search_after": search_after,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
             "index_pattern": index_pattern,
         }
 
         dir_path = os.path.dirname(os.path.abspath(self._path))
-        tmp_path: Optional[str] = None
+        tmp_path: str | None = None
         try:
             fd, tmp_path = tempfile.mkstemp(dir=dir_path, suffix=".tmp")
             try:
@@ -168,9 +161,7 @@ class CheckpointStore:
                         pass
                 raise
         except OSError as exc:
-            raise CheckpointError(
-                f"Cannot write checkpoint file '{self._path}': {exc}"
-            ) from exc
+            raise CheckpointError(f"Cannot write checkpoint file '{self._path}': {exc}") from exc
 
         logger.info(
             "checkpoint.save: search_after=%s index_pattern=%s path=%s",
@@ -194,6 +185,4 @@ class CheckpointStore:
         except FileNotFoundError:
             pass
         except OSError as exc:
-            raise CheckpointError(
-                f"Cannot remove checkpoint file '{self._path}': {exc}"
-            ) from exc
+            raise CheckpointError(f"Cannot remove checkpoint file '{self._path}': {exc}") from exc

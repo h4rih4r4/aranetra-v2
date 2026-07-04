@@ -1,6 +1,9 @@
-from typing import Dict, Any, Optional
+from typing import Any
+
 from app.models.evidence import EvidenceType
+
 from .base import BaseExtractor
+
 
 class ProcessExtractor(BaseExtractor):
     """Extracts process execution evidence (e.g., Sysmon EventID 1, auditd)."""
@@ -9,7 +12,7 @@ class ProcessExtractor(BaseExtractor):
     def evidence_type(self) -> EvidenceType:
         return EvidenceType.process
 
-    def _extract_user_id(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_user_id(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         # Sysmon user
@@ -20,14 +23,14 @@ class ProcessExtractor(BaseExtractor):
         audit = data.get("audit", {})
         return audit.get("user", {}).get("name") or audit.get("auid")
 
-    def _extract_process_name(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_process_name(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         # Sysmon Image path
         image = win.get("image")
         if image:
             return image.split("\\")[-1] if "\\" in image else image
-        
+
         # Auditd exe
         audit = data.get("audit", {})
         exe = audit.get("exe")
@@ -35,10 +38,10 @@ class ProcessExtractor(BaseExtractor):
             return exe.split("/")[-1] if "/" in exe else exe
         return None
 
-    def _extract_ip_address(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_ip_address(self, alert: dict[str, Any]) -> str | None:
         return None
 
-    def _extract_file_path(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_file_path(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         image = win.get("image")
@@ -47,7 +50,7 @@ class ProcessExtractor(BaseExtractor):
         audit = data.get("audit", {})
         return audit.get("exe")
 
-    def _extract_hash(self, alert: Dict[str, Any]) -> Optional[str]:
+    def _extract_hash(self, alert: dict[str, Any]) -> str | None:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         hashes = win.get("hashes", "")
@@ -57,11 +60,11 @@ class ProcessExtractor(BaseExtractor):
                 return h.split("=")[1]
         return None
 
-    def _extract_data(self, alert: Dict[str, Any]) -> Dict[str, Any]:
+    def _extract_data(self, alert: dict[str, Any]) -> dict[str, Any]:
         data = alert.get("data", {})
         win = data.get("win", {}).get("eventdata", {})
         audit = data.get("audit", {})
-        
+
         payload = {}
         if win:
             payload["command_line"] = win.get("commandLine")
@@ -74,5 +77,5 @@ class ProcessExtractor(BaseExtractor):
             payload["command_line"] = audit.get("command")
             payload["process_id"] = audit.get("pid")
             payload["parent_process_id"] = audit.get("ppid")
-            
+
         return {k: v for k, v in payload.items() if v is not None}

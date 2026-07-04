@@ -2,13 +2,12 @@
 
 import logging
 import uuid
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 import dateutil.parser
 
 from app.engine.investigation.extractor import EvidenceExtractorFactory
 from app.integrations.wazuh.exceptions import WazuhValidationError
-from app.models.evidence import EvidenceType
 from app.schemas.correlation import EvidenceItem
 
 logger = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ class WazuhAlertNormalizer:
             # Generate deterministic UUID (namespace UUID) to preserve provenance mapping
             return uuid.uuid5(uuid.NAMESPACE_DNS, id_str)
 
-    def normalize(self, alert: Dict[str, Any]) -> List[EvidenceItem]:
+    def normalize(self, alert: dict[str, Any]) -> list[EvidenceItem]:
         """Validates a raw Wazuh alert dictionary and maps it to a list of EvidenceItem objects.
 
         Args:
@@ -69,7 +68,7 @@ class WazuhAlertNormalizer:
 
         try:
             # ISO 8601 parsing validation
-            timestamp = dateutil.parser.isoparse(str(timestamp_str))
+            dateutil.parser.isoparse(str(timestamp_str))
         except (ValueError, TypeError) as exc:
             raise WazuhValidationError(f"Alert has a malformed timestamp: {timestamp_str}") from exc
 
@@ -82,12 +81,12 @@ class WazuhAlertNormalizer:
         except Exception as exc:
             raise WazuhValidationError(f"Underlying evidence extractor failed: {exc}") from exc
 
-        evidence_items: List[EvidenceItem] = []
+        evidence_items: list[EvidenceItem] = []
         for ev_dict in evidence_dicts:
             try:
                 # Merge original extracted data with target identifiers to ensure nothing is lost
                 evidence_data = dict(ev_dict.get("data", {}))
-                
+
                 # Rule-specific and provenance preservation metadata
                 evidence_data["rule_id"] = str(rule.get("id"))
                 evidence_data["raw_alert_id"] = str(alert_id)

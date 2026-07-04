@@ -11,12 +11,11 @@ Implements OAuth2 Password Flow (ADR-013):
 from __future__ import annotations
 
 import uuid
-from typing import List
 
 from fastapi import APIRouter, Depends, Form, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, require_manager
+from app.api.deps import get_db, require_manager
 from app.api.rate_limit import rate_limit_auth_token
 from app.api.schemas import Token, UserCreate, UserRead, UserUpdate
 from app.api.services.auth import AuthService
@@ -41,9 +40,14 @@ def login(
     Implements the OAuth2 Password Flow as specified in ADR-013.
     Access token expires in 15 minutes; refresh token is valid for 7 days.
     """
-    user = db.query(User).filter(
-        User.username == username, User.is_active == True
-    ).first()
+    user = (
+        db.query(User)
+        .filter(
+            User.username == username,
+            User.is_active == True,  # noqa: E712
+        )
+        .first()
+    )
 
     if not user or not AuthService.verify_password(password, user.password_hash):
         raise HTTPException(
@@ -147,13 +151,13 @@ def create_user(
 
 @users_router.get(
     "/",
-    response_model=List[UserRead],
+    response_model=list[UserRead],
     summary="List all users (manager only)",
 )
 def list_users(
     db: Session = Depends(get_db),
     _current_user: User = Depends(require_manager),
-) -> List[User]:
+) -> list[User]:
     """List all user accounts.  Only 'manager' role may list users."""
     return db.query(User).order_by(User.username).all()
 

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from typing import Any, Dict, List, NamedTuple, Optional
+from datetime import UTC, datetime
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field
 
@@ -14,22 +14,20 @@ class TimelineEntrySchema(BaseModel):
 
     sequence_order: int = Field(..., ge=1, description="1-indexed position in the timeline.")
     evidence_id: uuid.UUID = Field(..., description="PK of the persisted Evidence row. Never None.")
-    source_alert_id: uuid.UUID = Field(
-        ..., description="FK to the originating Alert row. Required by ADR-004."
-    )
+    source_alert_id: uuid.UUID = Field(..., description="FK to the originating Alert row. Required by ADR-004.")
     timestamp: datetime
     type: EvidenceType
-    host_id: Optional[str] = None
-    user_id: Optional[str] = None
-    ip_address: Optional[str] = None
-    process_name: Optional[str] = None
-    file_path: Optional[str] = None
-    hash: Optional[str] = None
-    cluster_ids: List[str] = Field(
+    host_id: str | None = None
+    user_id: str | None = None
+    ip_address: str | None = None
+    process_name: str | None = None
+    file_path: str | None = None
+    hash: str | None = None
+    cluster_ids: list[str] = Field(
         ...,
         description="Union of cluster_id values from every EvidenceCluster that contained this item.",
     )
-    data: Dict[str, Any] = Field(default_factory=dict)
+    data: dict[str, Any] = Field(default_factory=dict)
 
 
 class InvestigationTimelineSchema(BaseModel):
@@ -42,9 +40,9 @@ class InvestigationTimelineSchema(BaseModel):
         default_factory=lambda: str(uuid.uuid4()),
         description="UUID generated at assembly time.",
     )
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     entry_count: int = Field(..., ge=0)
-    entries: List[TimelineEntrySchema]
+    entries: list[TimelineEntrySchema]
 
 
 class PersistedEvidence(NamedTuple):
@@ -53,6 +51,6 @@ class PersistedEvidence(NamedTuple):
     Returned by EvidencePersister.persist() and consumed by TimelineAssembler.assemble().
     """
 
-    original_dict: Dict[str, Any]
+    original_dict: dict[str, Any]
     evidence_id: uuid.UUID
-    cluster_ids: List[str]
+    cluster_ids: list[str]

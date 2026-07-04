@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from typing import List
 
 from pydantic import BaseModel, Field
 
@@ -32,7 +31,7 @@ class ClaimResult(BaseModel):
         le=1.0,
         description="Per-claim confidence score. Maps to StoryReasoning.confidence.",
     )
-    supporting_evidence_ids: List[uuid.UUID] = Field(
+    supporting_evidence_ids: list[uuid.UUID] = Field(
         ...,
         min_length=1,
         description=(
@@ -86,7 +85,7 @@ class NarrativeResult(BaseModel):
             "ClaimResult.confidence values. Maps to AttackStory.confidence."
         ),
     )
-    claims: List[ClaimResult] = Field(
+    claims: list[ClaimResult] = Field(
         ...,
         min_length=1,
         description=(

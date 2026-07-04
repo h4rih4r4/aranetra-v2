@@ -1,4 +1,5 @@
 from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from app.models.attack_story import AttackStory, StoryEvidence, StoryStatus
@@ -42,7 +43,7 @@ class StoryPersister:
             severity=result.severity,
             confidence=result.confidence,
             status=StoryStatus.draft,
-            incident_id=None
+            incident_id=None,
         )
 
         session.add(story)
@@ -51,9 +52,7 @@ class StoryPersister:
         # Create StoryEvidence rows (1:1 mapping with timeline entries)
         for entry in timeline.entries:
             story_evidence = StoryEvidence(
-                story_id=story.id,
-                evidence_id=entry.evidence_id,
-                sequence_order=entry.sequence_order
+                story_id=story.id, evidence_id=entry.evidence_id, sequence_order=entry.sequence_order
             )
             session.add(story_evidence)
 
@@ -64,7 +63,7 @@ class StoryPersister:
                 claim=claim.claim,
                 confidence=claim.confidence,
                 # Explicitly cast to list to ensure compatibility with SQLAlchemy ARRAY
-                supporting_evidence_ids=list(claim.supporting_evidence_ids)
+                supporting_evidence_ids=list(claim.supporting_evidence_ids),
             )
             session.add(story_reasoning)
 

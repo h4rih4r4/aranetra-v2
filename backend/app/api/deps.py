@@ -70,9 +70,9 @@ def get_current_user(
     try:
         user_id = uuid.UUID(user_id_str)
     except ValueError:
-        raise _unauthorized
+        raise _unauthorized from None
 
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()  # noqa: E712
     if not user:
         raise _unauthorized
 
@@ -91,8 +91,7 @@ def _require_role(allowed: list[UserRole]):
         if current_user.role not in allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Operation requires one of the following roles: "
-                f"{[r.value for r in allowed]}",
+                detail=f"Operation requires one of the following roles: {[r.value for r in allowed]}",
             )
         return current_user
 
@@ -105,9 +104,7 @@ def require_system(user: User = Depends(_require_role([UserRole.system]))) -> Us
 
 
 def require_analyst(
-    user: User = Depends(
-        _require_role([UserRole.analyst, UserRole.manager, UserRole.system])
-    ),
+    user: User = Depends(_require_role([UserRole.analyst, UserRole.manager, UserRole.system])),
 ) -> User:
     """Allow analyst, manager, and system roles (read/triage)."""
     return user

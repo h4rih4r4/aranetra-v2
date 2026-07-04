@@ -27,9 +27,10 @@ re-delivered alerts without creating duplicate investigations.
 
 import logging
 import time
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 
 from app.integrations.wazuh.checkpoint import CheckpointStore
 from app.integrations.wazuh.client import WazuhIndexerClient
@@ -45,9 +46,9 @@ logger = logging.getLogger(__name__)
 
 # Type alias for the ingestion callback supplied by the caller.
 # The callback MUST be idempotent — see module docstring.
-IngestionHook = Callable[[List[EvidenceItem]], None]
+IngestionHook = Callable[[list[EvidenceItem]], None]
 
-_DEFAULT_QUERY: Dict[str, Any] = {"match_all": {}}
+_DEFAULT_QUERY: dict[str, Any] = {"match_all": {}}
 
 
 @dataclass
@@ -89,16 +90,16 @@ class PollResult:
     system is catching up after downtime; tune batch_size accordingly."""
 
     # --- Checkpoint provenance ---
-    checkpoint_before: Optional[List]
+    checkpoint_before: list | None
     """The search_after anchor loaded at cycle start.  None means this was the
     first cycle (started from the beginning of the index)."""
 
-    checkpoint_after: Optional[List]
+    checkpoint_after: list | None
     """The search_after anchor written at cycle end.  None means no pages were
     successfully processed (zero hits or callback failure)."""
 
     # --- Error summary ---
-    error: Optional[str] = None
+    error: str | None = None
     """Human-readable error message if the cycle terminated early."""
 
     fatal: bool = False
@@ -124,9 +125,9 @@ class WazuhPoller:
         checkpoint: CheckpointStore,
         on_evidence: IngestionHook,
         *,
-        batch_size: Optional[int] = None,
+        batch_size: int | None = None,
         index_pattern: str = "wazuh-alerts-*",
-        query: Optional[Dict[str, Any]] = None,
+        query: dict[str, Any] | None = None,
     ) -> None:
         """
         Args:
@@ -173,19 +174,19 @@ class WazuhPoller:
         Returns:
             PollResult with full cycle statistics and checkpoint provenance.
         """
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         start_mono = time.monotonic()
 
         # Load checkpoint (handles missing file gracefully)
         checkpoint_before = self._load_checkpoint_safe()
-        current_anchor: Optional[List] = checkpoint_before
-        checkpoint_after: Optional[List] = None
+        current_anchor: list | None = checkpoint_before
+        checkpoint_after: list | None = None
 
         alerts_retrieved = 0
         evidence_produced = 0
         alerts_skipped = 0
         pages_fetched = 0
-        error_msg: Optional[str] = None
+        error_msg: str | None = None
         fatal = False
 
         logger.info(
@@ -226,7 +227,7 @@ class WazuhPoller:
                 )
 
                 # --- Normalize ---
-                page_items: List[EvidenceItem] = []
+                page_items: list[EvidenceItem] = []
                 for hit in hits:
                     source = hit["_source"]
                     try:
@@ -278,8 +279,7 @@ class WazuhPoller:
                         )
                 else:
                     logger.warning(
-                        "poller.poll: hit missing sort values page=%d; "
-                        "checkpoint not advanced for this page",
+                        "poller.poll: hit missing sort values page=%d; checkpoint not advanced for this page",
                         pages_fetched,
                     )
 
@@ -291,7 +291,7 @@ class WazuhPoller:
             logger.exception("poller.poll: unexpected error")
             error_msg = str(exc)
 
-        finished_at = datetime.now(timezone.utc)
+        finished_at = datetime.now(UTC)
         duration = time.monotonic() - start_mono
 
         result = PollResult(
@@ -324,7 +324,7 @@ class WazuhPoller:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _load_checkpoint_safe(self) -> Optional[List]:
+    def _load_checkpoint_safe(self) -> list | None:
         """Load checkpoint, recovering gracefully from corrupt/missing files."""
         try:
             return self._checkpoint.load()

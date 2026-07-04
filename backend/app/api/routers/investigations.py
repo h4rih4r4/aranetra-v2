@@ -13,38 +13,38 @@ from __future__ import annotations
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_analyst, require_system, require_manager, _require_role
+from app.api.deps import _require_role, get_db, require_analyst, require_system
 from app.api.rate_limit import rate_limit_investigations_post
+from app.api.schemas import (
+    EvidenceResponse,
+    InvestigationCreateResponse,
+    InvestigationListResponse,
+    InvestigationMitreResponse,
+    InvestigationStoryResponse,
+    InvestigationSummaryResponse,
+    InvestigationTimelineReadResponse,
+)
 from app.api.services.investigation_service import (
     create_investigation,
     get_investigation_by_id,
-    get_investigation_story_by_id,
-    get_investigation_mitre_by_id,
     get_investigation_evidence_by_id,
+    get_investigation_mitre_by_id,
+    get_investigation_story_by_id,
     get_investigation_timeline_by_id,
     get_investigations_list,
-)
-from app.api.schemas import (
-    InvestigationCreateResponse,
-    InvestigationSummaryResponse,
-    InvestigationStoryResponse,
-    InvestigationMitreResponse,
-    EvidenceResponse,
-    InvestigationTimelineReadResponse,
-    InvestigationListResponse,
 )
 from app.models.attack_story import AttackStory, InvestigationState
 from app.models.investigation_audit import InvestigationStateTransition
 from app.models.user import User, UserRole
 
-
 # ---------------------------------------------------------------------------
 # State transition request schema (inline — no separate schema file change needed)
 # ---------------------------------------------------------------------------
+
 
 class StateTransitionRequest(BaseModel):
     """Payload for PATCH /investigations/{id}/state."""

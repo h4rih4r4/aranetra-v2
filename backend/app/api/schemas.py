@@ -1,10 +1,10 @@
-from pydantic import BaseModel, Field
-from uuid import UUID
 from datetime import datetime
 from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
 from app.models.evidence import EvidenceType
-
-
 
 
 class StatusResponse(BaseModel):
@@ -156,12 +156,14 @@ class WazuhHealthResponse(StatusResponse):
     last_poll_result: PollResultSchema | None = Field(None, description="Summary of the last completed poll cycle.")
 
 
-from app.models.user import UserRole
+from app.models.user import UserRole  # noqa: E402
+
 
 class UserCreate(BaseModel):
     username: str = Field(..., description="Unique username.")
     password: str = Field(..., description="Plaintext password.")
     role: UserRole = Field(..., description="Role of the user.")
+
 
 class UserRead(BaseModel):
     id: UUID
@@ -173,15 +175,18 @@ class UserRead(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
 class UserUpdate(BaseModel):
     password: str | None = Field(None, description="New password if updating.")
     role: UserRole | None = Field(None, description="New role if updating.")
     is_active: bool | None = Field(None, description="New active status if updating.")
 
+
 class Token(BaseModel):
     access_token: str = Field(..., description="JWT access token.")
     token_type: str = Field("bearer", description="Token type, always bearer.")
     refresh_token: str = Field(..., description="Cryptographically secure refresh token.")
+
 
 class TokenPayload(BaseModel):
     sub: str | None = Field(None, description="Subject (user ID).")

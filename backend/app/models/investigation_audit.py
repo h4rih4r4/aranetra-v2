@@ -2,16 +2,16 @@ import uuid
 
 from sqlalchemy import (
     Column,
-    String,
-    Integer,
     DateTime,
-    Text,
     ForeignKey,
+    Integer,
+    String,
+    Text,
 )
 from sqlalchemy.dialects.postgresql import (
-    UUID,
     ARRAY,
     ENUM,
+    UUID,
 )
 from sqlalchemy.sql import func
 

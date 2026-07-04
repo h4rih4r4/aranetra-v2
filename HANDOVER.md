@@ -28,7 +28,7 @@ Raw Alert
 
 ## Current Version
 
-**`v1.2.0`** — Epic 12 complete (Platform Security & Operational Hardening). Tag `v1.2.0` applied. Epic 13 design in review.
+**`v1.3.0`** — Epic 13 complete (Project Cleanup and CI/CD Hardening). Tag `v1.3.0` applied.
 
 ---
 
@@ -48,35 +48,30 @@ Raw Alert
 | 10 | Multi-Alert Investigation Correlation | ✅ COMPLETE |
 | 11 | Wazuh Integration | ✅ COMPLETE |
 | 12 | Platform Security & Operational Hardening | ✅ COMPLETE |
-| 13 | Project Cleanup and CI/CD Hardening | 🚧 IN PROGRESS |
+| 13 | Project Cleanup and CI/CD Hardening | ✅ COMPLETE |
 
 ---
 
 ## What Was Done In The Last Session
 
-**Epic 13 — Phase 2 & 3: Project Cleanup and CI/CD Hardening**
+**Epic 13 — Phase 4: Static Analysis Enforcement**
 
-1. **Phase 1 Complete (Datetime Cleanup)** — Migrated all occurrences of `datetime.utcnow()` to timezone-aware `datetime.now(timezone.utc)`.
-2. **Phase 2 Complete (TD-13 Resolved)** — Centralized timeline schema generation into `make_timeline_schema` fixture in `conftest.py`, eliminating direct `EvidenceCluster` construction.
-3. **Phase 3 Complete (TD-04 Resolved)** — Implemented an environment-aware integration test harness:
-   - Configured all database-dependent integration tests to fetch connection details from `TEST_DATABASE_URL` environment variable.
-   - Centralized database session setup into a shared `db_session` fixture in `conftest.py`.
-   - Setup graceful `pytest.skip()` behavior when `TEST_DATABASE_URL` is absent, preventing test suite failures.
-   - Added module-wide `pytestmark = pytest.mark.integration` to `test_models.py` to correctly tag model integration tests.
-   - Registered the `integration` marker in `backend/pytest.ini` to eliminate `PytestUnknownMarkWarning`.
+1. **Ruff Integration & Format Verification:** Integrated `Ruff` for linting and formatting. Configured centralized rules in `pyproject.toml` targeting Python 3.12 syntax and formatting standards.
+2. **Linting Remediation:** Cleaned up all linting issues in the production `app/` directory (e.g. exception re-raising, strict zip usage, unused/undefined imports). Used `# noqa: E712` strategically for SQLAlchemy boolean filters.
+3. **Mypy Strict Verification:** Configured `Mypy` with strict checks. Scoped strict type-checking to the core data-flow pipeline boundaries (`EvidenceItem`, `EvidenceCluster`, `InvestigationTimelineSchema`).
+4. **Mypy Legacy Overrides:** Registered per-module overrides in `pyproject.toml` to ignore legacy/untyped code regions, avoiding invasive refactoring in compliance with the epic rollback limits.
+5. **Validation & Test Runs:** Ran the full backend pytest suite (296 tests) to verify no regressions were introduced.
+6. **Documentation Sync:** Updated `HANDOVER.md`, `project_state.md`, and `roadmap.md` to reflect Epic 13 completion.
 
 ---
 
 ## Exact Next Actions (Do These In Order)
 
-### Priority 1 — Epic 13 Phase 4: Static Analysis Enforcement
-- Create `backend/pyproject.toml` with Ruff and Mypy strict configuration.
-- Run `ruff check app --select E,F,I,UP,B,S` and fix lint violations.
-- Run `ruff format app` to format the codebase.
-- Run `mypy app --strict` and resolve type annotation gaps on pipeline boundaries (`EvidenceItem`, `EvidenceCluster`, `InvestigationTimelineSchema`).
+### Priority 1 — Epic 14 Planning & Design
+- Create epic document `docs/epics/epic_14_name.md` for the next planned platform epic before starting implementation (governance Rule 0).
+- Propose schema updates/ADRs as required in `docs/decisions.md`.
 
-
-
+---
 
 ## Architecture Rules (Non-Negotiable)
 
@@ -115,6 +110,7 @@ Raw Alert
 | TD-13 | LOW | **RESOLVED v1.3.0** — Shared timeline schema fixture in conftest.py used across tests |
 | TD-14 | MEDIUM | RegistryExtractor schema drift. Maps fields to target_object/image instead of standard file_path/process_name. |
 | TD-15 | LOW | `EvidenceItem` and `Evidence` ORM share the same column surface but are maintained separately (accepted trade-off, ADR-009). |
+| TD-17 | LOW | Mypy type checking errors suppressed for legacy modules via overrides in pyproject.toml |
 
 Full table: `docs/project_state.md` → "Open Technical Debt"
 
@@ -165,4 +161,4 @@ Then ensure the relevant docs (`roadmap.md`, `project_state.md`, `decisions.md`)
 
 ---
 
-*Last updated: 2026-06-30*
+*Last updated: 2026-07-04*
