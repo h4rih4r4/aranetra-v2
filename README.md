@@ -170,8 +170,6 @@ aranetra-v2
 │   ├── public
 │   └── package.json
 │
-├── docs
-│
 └── README.md
 ```
 
